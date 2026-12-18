@@ -15,12 +15,16 @@ window.GUION = String.raw`
 == inicio
 [titulo Acto 1 · La salida del cine]
 [fondo cine]
+[ambiente calle]
+[musica cine]
+[ilustracion salida]
 : Sábado a la noche. Termina la función de "La última azotea" y la gente sale despacio.
 [entra tomi der]
 [entra vera izq]
 tomi/feliz: Qué peliculón. Hacía rato que no salía así del cine.
 vera/feliz: La persecución por las terrazas... todavía tengo el corazón acá.
 tomi/neutral: ¿La parte en que Mara salta de un edificio al otro? Yo dejé de respirar.
+[ilustracion fuera]
 : Vos sos Vera. Estudiás animación, y hay algo de esa escena que no te podés sacar de la cabeza.
 ? ¿Qué fue lo que más te quedó?
 * Cómo se mueve Mara: el peso, la carrera, el salto -> gusto_movimiento
@@ -29,7 +33,7 @@ tomi/neutral: ¿La parte en que Mara salta de un edificio al otro? Yo dejé de r
 
 == gusto_movimiento
 [set gusto movimiento]
-vera/feliz: El salto. Se nota el peso: toma carrera, se agacha, y recién ahí despega.
+vera/dibujando: El salto. Se nota el peso: toma carrera, se agacha, y recién ahí despega.
 tomi/neutral: Eso es lo tuyo, ¿no? Alguien se sentó a animar eso cuadro por cuadro.
 vera/neutral: Un equipo de animación entero. Y repitieron ese plano hasta que quedó.
 [ir quien_lo_hizo]
@@ -65,7 +69,7 @@ vera/feliz: Recién ahí llega animación y la hace moverse.
 == rig_mal_animador
 [error rigging]
 vera/neutral: Sí, la persona que anima hace todo el personaje.
-vera/duda: ...No, mentira. En la facu lo vimos: una persona la diseña, otra la modela y otra le arma el esqueleto con los controles. Eso es el rigging.
+vera/verguenza: ...No, mentira. En la facu lo vimos: una persona la diseña, otra la modela y otra le arma el esqueleto con los controles. Eso es el rigging.
 vera/neutral: Animación recibe el personaje ya listo para mover.
 [ir la_cadena]
 
@@ -80,8 +84,9 @@ vera/neutral: Una persona la diseña, otra la modela y otra le arma el esqueleto
 tomi/neutral: O sea que es una cadena.
 vera/neutral: Diseño, modelado, rigging, animación, luz, sonido, edición. Cada plano pasa por todas esas manos.
 tomi/feliz: Y pensar que la escena duró cuarenta segundos.
-tomi/feliz: ¿Sabés qué? Esto sería un juegazo. Vos manejando a Mara por las terrazas.
-vera/duda: ¿Un videojuego?
+tomi/entusiasmo: ¿Sabés qué? Esto sería un juegazo. Vos manejando a Mara por las terrazas.
+[reaccion vera susto]
+vera/sorpresa: ¿Un videojuego?
 tomi/neutral: Obvio. Y no debe ser tan difícil: la película ya está hecha. Agarrás la escena y le ponés botones.
 ? ¿Vos qué pensás?
 * Tiene sentido. Lo difícil ya está hecho: el personaje, la ciudad, la animación -> pred_facil
@@ -91,12 +96,13 @@ tomi/neutral: Obvio. Y no debe ser tan difícil: la película ya está hecha. Ag
 == pred_facil
 [set predicción "es fácil: ya está casi todo hecho"]
 vera/neutral: Puede ser. El personaje ya existe, la ciudad también, el salto está animado.
+[reaccion tomi salto]
 tomi/feliz: ¿Ves? Dos semanas de trabajo y listo.
 [ir llamar_caro]
 
 == pred_duda
 [set predicción "algo no cierra: ¿y si el jugador no salta?"]
-vera/duda: En la peli Mara salta siempre en el momento justo. ¿Y si el que juega no salta?
+vera/pensando: En la peli Mara salta siempre en el momento justo. ¿Y si el que juega no salta?
 tomi/duda: Se cae, supongo.
 vera/duda: ¿Y la caída quién la anima? ¿Y después qué pasa, vuelve a empezar?
 tomi/neutral: ...No tengo idea.
@@ -105,7 +111,7 @@ tomi/neutral: ...No tengo idea.
 == pred_nose
 [set predicción "no sé: casi nunca jugué"]
 vera/neutral: Ni idea. Yo casi nunca jugué a nada.
-tomi/feliz: Yo tampoco tanto, eh. Miro jugar a mi primo, que cuenta.
+tomi/risa: Yo tampoco tanto, eh. Miro jugar a mi primo, que cuenta.
 vera/feliz: No, no cuenta.
 [ir llamar_caro]
 
@@ -114,7 +120,7 @@ vera/feliz: Pará. Caro trabaja en un estudio de videojuegos.
 tomi/duda: ¿Caro, la que estudiaba con vos?
 vera/neutral: Esa. Se recibió de animación y hace dos años que anima personajes para juegos.
 : Le escribís. La respuesta llega antes de que guardes el teléfono.
-: Caro: "¿Ponerle botones a una película? Jajaja. Estoy en el bar de la esquina. Vengan, que esto se explica mejor con una servilleta."
+: Caro: "¿Ponerle botones a una película? Jajaja. Mañana a las seis en el bar de la esquina. Denme una noche, que les armo algo para mostrarles."
 tomi/duda: ¿Por qué se ríe?
 vera/feliz: Vamos a averiguarlo.
 [ir acto2]
@@ -128,32 +134,39 @@ vera/feliz: Vamos a averiguarlo.
 [sale vera]
 [sale tomi]
 [fondo bar]
-: El bar de la esquina está casi vacío. Caro los espera en una mesa del fondo, con la notebook cerrada y una servilleta desplegada.
+[ambiente bar]
+[musica bar]
+[ilustracion bar]
+: Al otro día, a las seis. El bar de la esquina está casi vacío. Caro los espera en una mesa del fondo, con la notebook cerrada y una servilleta desplegada.
 [entra caro der]
 [entra vera izq]
 [entra tomi centro]
 caro/feliz: A ver, los cineastas. Cuéntenme el plan.
 tomi/feliz: Fácil. Agarramos la persecución de "La última azotea" y la hacemos jugable. La escena ya existe.
-caro/neutral: Perfecto. Les muestro algo. Esto lo armé en una tarde, con dos rectángulos.
+[ilustracion fuera]
+caro/explicando: Perfecto. Les muestro algo. Lo armé anoche, con rectángulos y un muñequito de palitos.
 : Caro abre la notebook. En la pantalla, un muñequito corre por una terraza.
 caro/neutral: Primero mírenla como si fuera la película. No toquen nada.
-[jugar azotea pelicula]
-tomi/feliz: ¡Es la escena! Fea, pero es la escena.
+[jugar azotea pelicula boceto]
+[reaccion tomi salto]
+tomi/sorpresa: ¡Es la escena! Fea, pero es la escena.
 caro/neutral: Salta siempre en el mismo lugar, ¿vieron? Alguien decidió ese momento y quedó así para siempre. Eso es el cine.
 caro/feliz: Ahora la misma escena, pero el salto es tuyo, Vera. Un solo botón.
-[jugar azotea juego]
+[jugar azotea juego boceto]
 [si caidas > 0 -> se_cayo]
 [ir no_se_cayo]
 
 == se_cayo
 caro/feliz: Te caíste.
+[reaccion vera temblor]
 vera/duda: Salté tarde.
 caro/neutral: Y fijate lo que pasó después: Mara cayó, y apareció otra vez en la terraza. En la película eso no existe.
 [ir quien_decide]
 
 == no_se_cayo
-caro/feliz: Ni una caída. Bien ahí.
-tomi/duda: ¿Y si se caía?
+[reaccion vera salto]
+caro/apoyo: Ni una caída. Bien ahí.
+tomi/der_duda: ¿Y si se caía?
 caro/neutral: Aparecía otra vez en la terraza y seguía. En la película eso no existe.
 [ir quien_decide]
 
@@ -185,14 +198,14 @@ caro/neutral: Ese pedido lo arma otro rol: diseño de juego. Decide las reglas: 
 == carta_diseño
 [rol diseño_juego "Diseño de juego" "Decide las reglas: qué puede hacer quien juega, qué pasa si falla y cuándo gana." "No tiene equivalente directo. Lo más cercano es el guion, pero escrito para lo que hace el jugador."]
 : Caro anota el rol en la servilleta.
-tomi/duda: Bueno, pero las reglas son ideas. ¿Quién hace que cuando Vera aprieta el botón, Mara salte?
+tomi/pensando: Bueno, pero las reglas son ideas. ¿Quién hace que cuando Vera aprieta el botón, Mara salte?
 caro/neutral: Programación. Alguien escribe: "si aprieta el botón y está apoyada en el piso, que salte". Si nadie lo escribe, no pasa nada.
 caro/neutral: En una película, lo que animaste es lo que se ve. Acá, lo que animaste se ve solo cuando el programa lo llama.
 [rol programación "Programación" "Escribe el comportamiento del juego: qué pasa con cada botón, cada choque y cada regla." "No tiene equivalente directo. En cine nada tiene que reaccionar al espectador."]
 vera/duda: Pará. Si yo salto cuando quiero... la animación del salto no puede ser un plano. No sabés cuándo empieza.
 caro/feliz: Ahí está. Para alguien de animación, esa es la diferencia más grande. Jugala de nuevo, ahora con las costuras a la vista.
-[jugar azotea estados]
-caro/neutral: ¿Viste el cartel arriba de Mara? Corriendo, saltando, cayendo.
+[jugar azotea estados boceto]
+caro/explicando: ¿Viste el cartel arriba de Mara? Corriendo, saltando, cayendo.
 caro/neutral: En un juego no animás planos: animás estados. Un ciclo de carrera que se repite, un salto, una caída. Y el juego pasa de uno a otro según lo que haga el que juega.
 ? Mara está corriendo y el jugador aprieta saltar en cualquier momento del ciclo. ¿Qué necesita la animación?
 * Que el salto pueda arrancar desde cualquier punto de la carrera sin que se note el corte -> estados_ok
@@ -201,6 +214,7 @@ caro/neutral: En un juego no animás planos: animás estados. Un ciclo de carrer
 
 == estados_ok
 [acierto animación_juego]
+[reaccion vera asentir]
 caro/feliz: Exacto. Eso se llama transición, y es la mitad del trabajo.
 caro/neutral: Y ojo con la anticipación. En cine es oro. Acá, si Mara tarda en despegar, el que juega siente que el botón no anda.
 [ir carta_animacion]
@@ -219,7 +233,7 @@ caro/neutral: Se resuelve con una transición: una sola animación de salto, y e
 
 == carta_animacion
 [rol animación_juego "Animación de juego" "Anima estados (quieto, correr, saltar, caer) y las transiciones entre ellos, para que el personaje responda al instante." "Animación de personajes, pero ahí se trabaja por plano y con la cámara decidida."]
-tomi/duda: ¿Y los rectángulos de colores que aparecieron?
+tomi/der_duda: ¿Y los rectángulos de colores que aparecieron?
 caro/neutral: Eso es lo que el juego "toca". Mara puede tener capa, pelo largo, lo que quieran. Para el juego es esa caja.
 tomi/neutral: Listo. Entonces Vera anima a Mara como siempre y se la pasa al que programa.
 caro/neutral: ¿Y si al meterla en el juego se ve mal? El pelo le atraviesa la espalda, el personaje pesa demasiado y todo va a los saltos.
@@ -250,12 +264,12 @@ caro/neutral: Para eso hay un rol que hace de puente: arte técnico. Conoce las 
 caro/feliz: Mucha gente de animación termina ahí. Si te gusta el rigging y no le tenés miedo a lo técnico, es de lo más buscado.
 vera/duda: ¿Y la cámara? En la peli se abría justo en el salto.
 caro/neutral: Acá nadie sabe cuándo es el salto. Así que se diseña y se programa una cámara que sigue a Mara sola y nunca la pierde.
-tomi/duda: Otra cosa. En la película nadie me avisa nada. Acá, ¿cómo sé qué botón apretar, o cuántas veces me caí?
+tomi/der_duda: Otra cosa. En la película nadie me avisa nada. Acá, ¿cómo sé qué botón apretar, o cuántas veces me caí?
 caro/neutral: Interfaz. Todo lo que el juego le dice al que juega: el botón, el contador de caídas, el cartel de "llegaste".
 [rol interfaz "Interfaz" "Diseña lo que el juego le comunica a quien juega: botones, indicadores, menús y carteles." "Títulos y gráfica en pantalla, pero acá se usan mientras se juega."]
 caro/neutral: Última. La película se termina, la volvés a ver y es igual. ¿De cuántas formas se puede jugar esta escena?
-tomi/neutral: Dos. Saltás o no saltás.
-caro/feliz: Saltás antes, saltás tarde, apretás veinte veces seguidas, no tocás nada por cinco minutos, girás el celular en el aire...
+tomi/der_neutral: Dos. Saltás o no saltás.
+caro/contando: Saltás antes, saltás tarde, apretás veinte veces seguidas, no tocás nada por cinco minutos, girás el celular en el aire...
 ? ¿Quién se ocupa de probar todo eso?
 * Nadie en especial: el que programa va probando -> qa_mal_programa
 * Gente dedicada a jugar buscando lo que se rompe y a anotarlo -> qa_ok
@@ -284,9 +298,9 @@ caro/neutral: Se prueba antes, con gente dedicada: testeo, o QA. Buscan lo que s
 tomi/duda: Pará, que voy contando en la servilleta. Diseño de juego, programación, animación de juego, arte técnico, interfaz, testeo. Seis.
 vera/neutral: Y los de la película siguen estando: diseño de personajes, modelado, rigging, sonido.
 caro/neutral: Y todavía no hablamos de quién arma la ciudad para que se pueda jugar, ni de quién coordina a toda esa gente.
-tomi/neutral: O sea que no eran dos semanas.
-caro/feliz: No eran dos semanas.
-vera/feliz: ¿Y si lo hacemos igual? Algo chiquito. Una terraza, un salto.
+tomi/der_neutral: O sea que no eran dos semanas.
+caro/ironia: No eran dos semanas.
+vera/entusiasmo: ¿Y si lo hacemos igual? Algo chiquito. Una terraza, un salto.
 caro/feliz: Entonces hay que armar equipo. Pasame la servilleta.
 [ir acto3]
 
@@ -296,6 +310,7 @@ caro/feliz: Entonces hay que armar equipo. Pasame la servilleta.
 
 == acto3
 [titulo Acto 3 · La servilleta]
+[ilustracion servilleta]
 caro/neutral: Antes de armar equipo, a esta servilleta le faltan nombres. Les dije que no habíamos hablado de quién arma la ciudad.
 caro/neutral: En la película, la ciudad se dibuja para que se vea bien desde la cámara. Acá alguien la recorre: cada terraza tiene que quedar a una distancia que se pueda saltar.
 [rol diseño_niveles "Diseño de niveles" "Arma los espacios que se recorren: dónde va cada terraza, cada hueco y cada obstáculo, para que el recorrido se entienda y vaya creciendo en dificultad." "Escenografía y layout, pero pensados para que alguien los recorra y no solo los mire."]
@@ -311,6 +326,7 @@ caro/neutral: Ahora la parte fea. Esto es un proyecto de tres meses, a pulmón. 
 caro/neutral: Aparte de ellos dos, podemos sumar a tres personas. No más.
 vera/duda: ¿Tres? Quedan ocho roles.
 caro/feliz: Bienvenida a los videojuegos. En un equipo chico cada persona cubre más de un rol, y lo que nadie cubre se nota.
+[ilustracion fuera]
 [equipo 3 "¿A quiénes sumás al equipo? Elegí tres." diseño_juego arte_técnico interfaz testeo diseño_niveles producción arte sonido]
 : Caro mira la servilleta marcada.
 [si equipo no_tiene diseño_juego -> sin_diseño]
@@ -322,21 +338,22 @@ caro/feliz: Bienvenida a los videojuegos. En un equipo chico cada persona cubre 
 [set aviso "nadie decide las reglas"]
 caro/duda: No pusiste a nadie en diseño de juego.
 tomi/neutral: Las reglas las decidimos entre todos, charlando.
-caro/neutral: Puede funcionar. O pueden pasar tres meses discutiendo qué tan alto salta Mara. Anotalo y vemos.
+caro/anotando: Puede funcionar. O pueden pasar tres meses discutiendo qué tan alto salta Mara. Anotalo y vemos.
 [ir orden]
 
 == sin_arte
 [set aviso "nadie construye a Mara ni las terrazas"]
 caro/duda: Nadie en arte. ¿Quién hace a Mara?
 vera/duda: ...¿Yo?
-caro/neutral: Vos animás. Si además modelás el personaje y las terrazas, vas a animar menos y peor. Anotalo y vemos.
+caro/anotando: Vos animás. Si además modelás el personaje y las terrazas, vas a animar menos y peor. Anotalo y vemos.
 [ir orden]
 
 == sin_produccion
 [set aviso "nadie coordina"]
 caro/neutral: Sin producción. En un equipo de cinco se puede: alguien lo hace de a ratos, y casi siempre mal.
-tomi/feliz: Coordino yo.
-caro/feliz: Anotalo y vemos.
+[reaccion tomi salto]
+tomi/orgullo: Coordino yo.
+caro/anotando: Anotalo y vemos.
 [ir orden]
 
 == equipo_solido
@@ -355,6 +372,7 @@ caro/neutral: Acá es distinto. Vera: para empezar a animar el salto de Mara, ¿
 
 == dep_ok
 [acierto dependencias]
+[reaccion vera salto]
 caro/feliz: Eso. El personaje con su rig te llega de arte. Los números del salto te llegan de diseño.
 caro/neutral: Y después alguien necesita lo tuyo: programación, para conectar tu animación al botón. Acá nadie trabaja solo.
 [ir cierre3]
@@ -391,19 +409,28 @@ caro/feliz: Nos vemos en tres meses.
 [sale tomi]
 [sale caro]
 [fondo depto]
+[ambiente fuera]
+[musica depto]
+[ilustracion prueba]
 : Tres meses después. El departamento de Vera, un domingo a la tarde. En la notebook corre la primera versión completa: una terraza, un salto, Mara.
 [entra vera izq]
 [entra tomi centro]
 [entra caro der]
 caro/feliz: Llegaron. Con un juego que anda, que no es poco.
 tomi/neutral: Anda. Pero pasaron cosas.
-caro/neutral: Siempre pasan. A ver esa servilleta: repasemos lo que quedó sin cubrir.
+[ilustracion fuera]
+vera/feliz: Primero probalo.
+: Caro agarra la notebook. Esta vez no hay rectángulos.
+[jugar azotea juego]
+caro/feliz: Del muñequito de palitos a esto. Es Mara.
+caro/neutral: Y sí, siempre pasan cosas. A ver esa servilleta: repasemos lo que quedó sin cubrir.
 [si equipo no_tiene diseño_juego -> f_diseño]
 [ir r_arte]
 
 == f_diseño
 tomi/duda: Las reglas. Las íbamos a decidir charlando.
-vera/duda: Tres semanas discutiendo cuánto salta Mara. Animé el salto cuatro veces.
+[reaccion vera temblor]
+vera/frustracion: Tres semanas discutiendo cuánto salta Mara. Animé el salto cuatro veces.
 caro/neutral: Sin alguien de diseño, cada uno defiende el juego que tiene en la cabeza.
 [ir r_arte]
 
@@ -421,7 +448,8 @@ caro/neutral: Y se nota: tiene una carrera y un salto. La caída quedó sin hace
 [ir r_tecnico]
 
 == f_produccion
-tomi/duda: Coordinar. Dije que lo hacía yo.
+[reaccion tomi temblor]
+tomi/verguenza: Coordinar. Dije que lo hacía yo.
 tomi/neutral: El plan estaba en un chat. Dos personas hicieron lo mismo y nadie hizo el menú.
 caro/neutral: Eso es producción: que cada uno sepa qué le toca y qué está esperando el de al lado.
 [ir r_tecnico]
@@ -458,8 +486,9 @@ caro/neutral: Nadie pensó la interfaz. Ustedes saben cuál es el botón porque 
 [ir r_sonido]
 
 == f_testeo
-tomi/duda: Y si apretás saltar dos veces seguidas, Mara atraviesa la terraza y cae para siempre.
-caro/feliz: Eso lo encontré yo en dos minutos. Nadie se había dedicado a buscarlo.
+[reaccion tomi susto]
+tomi/panico: Y si apretás saltar dos veces seguidas, Mara atraviesa la terraza y cae para siempre.
+caro/risa: Eso lo encontré yo en dos minutos. Nadie se había dedicado a buscarlo.
 [ir r_sonido]
 
 == r_sonido
@@ -474,9 +503,9 @@ caro/neutral: Sin sonido el salto pesa la mitad. Se nota más de lo que uno cree
 == balance
 caro/neutral: Dejaron cinco roles afuera y aparecieron cinco problemas. No es mala suerte: es el trabajo que nadie tenía asignado.
 caro/feliz: Y aun así llegaron. Ahora lo importante: ayer lo probó gente del estudio.
-tomi/duda: ¿Y?
+tomi/der_duda: ¿Y?
 caro/neutral: Les gustó. Pero todos dijeron lo mismo: el salto se siente corto. Hay que hacerlo más alto y más largo.
-tomi/feliz: Bueno, eso es fácil. Es cambiar un número.
+tomi/der_feliz: Bueno, eso es fácil. Es cambiar un número.
 ? El salto va a ser más alto y más largo. ¿A quién le vuelve trabajo?
 * A nadie: se cambia un número y listo -> it_mal_nadie
 * Solo a animación: rehago el salto -> it_mal_anim
@@ -510,6 +539,7 @@ caro/neutral: Porque acá nadie sabe cómo se siente un salto hasta que lo juega
 
 == pr_ok
 [acierto prototipo]
+[reaccion vera asentir]
 caro/feliz: Por eso les mostré aquel juego feo de los rectángulos. Se llama prototipo.
 caro/neutral: Cambiar un rectángulo sale gratis. Cambiar a Mara terminada sale tres semanas.
 [ir cierre4]
@@ -529,9 +559,10 @@ caro/neutral: Por eso se prueba antes, con lo mínimo. Se llama prototipo.
 == cierre4
 tomi/neutral: O sea: hacés algo feo, lo probás, lo cambiás, y recién ahí lo hacés lindo.
 caro/feliz: Y lo volvés a probar. Eso es hacer un juego.
-vera/feliz: Rehago el salto esta semana.
-caro/neutral: Esperá a que diseño te pase los números nuevos.
-vera/feliz: ...Aprendo rápido.
+[reaccion vera salto]
+vera/decidida: Rehago el salto esta semana.
+caro/alerta: Esperá a que diseño te pase los números nuevos.
+vera/verguenza: ...Aprendo rápido.
 [ir epilogo]
 
 // ---------------------------------------------------------------
@@ -591,6 +622,7 @@ caro/neutral: Para alguien de animación, sí. Y en todos vale lo que ya sabés:
 
 == sint_ok
 [acierto animación_en_juegos]
+[reaccion vera asentir]
 caro/feliz: Eso. En cine vos decidís cuándo pasa cada cosa. Acá lo decide el que juega, y tu animación tiene que estar lista para lo que haga.
 [ir despedida]
 
@@ -609,7 +641,8 @@ caro/neutral: Lo que cambia es otra cosa: se deja de animar planos. Se animan es
 == despedida
 vera/duda: ¿Y por dónde empiezo?
 caro/feliz: Hacé un juego chiquito vos sola. Vas a pasar por todos los roles, mal y rápido. Después vas a saber cuál te gusta y con quién necesitás trabajar.
-vera/feliz: Una terraza y un salto.
+[reaccion vera salto]
+vera/entusiasmo: Una terraza y un salto.
 caro/feliz: Una terraza y un salto.
 : Eso es lo que vas a hacer en esta materia: una historia en Twine, un juego 2D en Construct y uno 3D en Unity. En cada uno te va a tocar diseñar, integrar arte, programar y probar.
 : Ahora ya sabés cómo se llama cada uno de esos trabajos.

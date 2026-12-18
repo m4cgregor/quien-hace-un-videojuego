@@ -11,6 +11,19 @@
   var LADOS = { izq: 1, centro: 1, der: 1 };
   var OPS = ['=', '!=', '>', '<'];
   var MODOS = ['pelicula', 'juego', 'estados'];
+  var REACCIONES = ['salto', 'temblor', 'susto', 'asentir'];
+
+  // Rutas candidatas de una imagen, en orden de prueba: primero la copia liviana (arte_web, webp),
+  // después el original (arte, png). tipo: 'personaje' | 'fondo' | 'ilustracion' | 'ui' (id = nombre del archivo, ej. portada). Función pura (la usa la interfaz y los tests).
+  function urlsArte(tipo, id, expr) {
+    var e = encodeURIComponent, base;
+    if (tipo === 'personaje') base = 'personajes/' + e(id) + '_' + e(expr == null || expr === '' ? 'neutral' : expr);
+    else if (tipo === 'fondo') base = 'fondos/' + e(id);
+    else if (tipo === 'ilustracion') base = 'ilustraciones/' + e(id);
+    else if (tipo === 'ui') base = 'ui/' + e(id);
+    else throw new Error('Tipo de arte desconocido: ' + tipo);
+    return ['arte_web/' + base + '.webp', 'arte/' + base + '.png'];
+  }
 
   function quitarComillas(v) {
     v = v.trim();
@@ -112,6 +125,16 @@
           case 'fondo':
             if (partes.length !== 1) err(n, s, '[fondo] necesita exactamente un id. Ej: [fondo cine]'); else it = { tipo: 'fondo', id: partes[0] };
             break;
+          case 'ilustracion':
+            if (partes.length !== 1) err(n, s, '[ilustracion] necesita exactamente un id, o "fuera" para quitarla. Ej: [ilustracion salida]');
+            else it = { tipo: 'ilustracion', id: partes[0] === 'fuera' ? null : partes[0] };
+            break;
+          case 'musica':
+          case 'ambiente':
+            if (partes.length !== 1) err(n, s, '[' + cmd + '] necesita exactamente un id, o "fuera" para cortarlo. Ej: [' + cmd + ' ' + (cmd === 'musica' ? 'cine' : 'calle') + ']');
+            else if (partes[0] !== 'fuera' && !RE_ID.test(partes[0])) err(n, s, 'Id de ' + cmd + ' inválido "' + partes[0] + '". Usá letras, números y guion bajo (es el nombre del archivo mp3).');
+            else it = { tipo: cmd, id: partes[0] === 'fuera' ? null : partes[0] };
+            break;
           case 'entra':
             if (partes.length !== 2) err(n, s, '[entra] necesita personaje y lado. Ej: [entra vera izq]');
             else if (!LADOS[partes[1]]) err(n, s, 'Lado inválido "' + partes[1] + '". Usá izq, centro o der.');
@@ -119,6 +142,11 @@
             break;
           case 'sale':
             if (partes.length !== 1) err(n, s, '[sale] necesita un personaje. Ej: [sale vera]'); else it = { tipo: 'sale', id: partes[0] };
+            break;
+          case 'reaccion':
+            if (partes.length !== 2) err(n, s, '[reaccion] necesita personaje y tipo. Ej: [reaccion vera salto]');
+            else if (REACCIONES.indexOf(partes[1]) < 0) err(n, s, 'Reacción desconocida "' + partes[1] + '". Usá ' + REACCIONES.slice(0, -1).join(', ') + ' o ' + REACCIONES[REACCIONES.length - 1] + '.');
+            else it = { tipo: 'reaccion', id: partes[0], reaccion: partes[1] };
             break;
           case 'set':
             if (partes.length < 2) err(n, s, '[set] necesita nombre y valor. Ej: [set gusto sonido]');
@@ -167,16 +195,17 @@
             }
             break; }
           case 'jugar':
-            if (partes.length !== 2) err(n, s, '[jugar] necesita minijuego y modo. Ej: [jugar azotea juego]');
+            if (partes.length < 2 || partes.length > 3) err(n, s, '[jugar] necesita minijuego y modo, y opcionalmente "boceto". Ej: [jugar azotea juego] o [jugar azotea juego boceto]');
             else if (partes[0] !== 'azotea') err(n, s, 'Minijuego desconocido "' + partes[0] + '". El único disponible es: azotea.');
             else if (MODOS.indexOf(partes[1]) < 0) err(n, s, 'Modo inválido "' + partes[1] + '". Usá pelicula, juego o estados.');
-            else it = { tipo: 'jugar', id: partes[0], modo: partes[1] };
+            else if (partes.length === 3 && partes[2] !== 'boceto') err(n, s, 'Cuarta palabra inválida "' + partes[2] + '" en [jugar]. La única opción es: boceto (dibuja el minijuego con rectángulos, sin arte final).');
+            else it = { tipo: 'jugar', id: partes[0], modo: partes[1], aspecto: partes.length === 3 ? 'boceto' : 'final' };
             break;
           case 'fin':
             if (arg) err(n, s, '[fin] no lleva argumentos.'); else it = { tipo: 'fin' };
             break;
           default:
-            err(n, s, 'Comando desconocido: [' + cmd + ']. Los comandos válidos son: personaje, titulo, fondo, entra, sale, set, acierto, error, si, rol, equipo, jugar, ir, fin, clave.');
+            err(n, s, 'Comando desconocido: [' + cmd + ']. Los comandos válidos son: personaje, titulo, fondo, ilustracion, musica, ambiente, entra, sale, reaccion, set, acierto, error, si, rol, equipo, jugar, ir, fin, clave.');
         }
         if (it) agregar(it, n, s); else { cur.ultimaLinea = n; cur.ultimoTexto = s; }
         continue;
@@ -205,7 +234,7 @@
         var ref = function (id) {
           if (!P.personajes[id]) err(it.linea, it.raw, 'El personaje "' + id + '" no fue declarado. Falta [personaje ' + id + ' "Nombre" #hex] al principio.');
         };
-        if (it.tipo === 'entra' || it.tipo === 'sale') ref(it.id);
+        if (it.tipo === 'entra' || it.tipo === 'sale' || it.tipo === 'reaccion') ref(it.id);
         if (it.tipo === 'dialogo') ref(it.quien);
         if ((it.tipo === 'ir' || it.tipo === 'si') && !P.pasajes[it.destino]) err(it.linea, it.raw, 'La etiqueta "' + it.destino + '" no existe.');
         if (it.tipo === 'si' && it.lista && !P.roles[it.valor]) err(it.linea, it.raw, 'El rol "' + it.valor + '" no está declarado con [rol ...] en el guion.');
@@ -238,25 +267,35 @@
   /* ================= NUCLEO: EJECUCION ================= */
   function nuevoEstado() {
     return { label: 'inicio', idx: 0, vars: {}, score: [], ultima: '',
-      escena: { fondo: null, pj: {}, expr: {}, hablando: null }, hist: [], servilleta: [], sets: [] };
+      escena: { fondo: null, ilustracion: null, musica: null, ambiente: null, pj: {}, expr: {}, hablando: null }, hist: [], servilleta: [], sets: [] };
   }
   function clonar(o) { return JSON.parse(JSON.stringify(o)); }
 
   // Procesa comandos no bloqueantes hasta llegar a un item que espera al jugador
   // (titulo, dialogo, narracion, menu) o al fin. No avanza st.idx en los bloqueantes.
+  // st.eventos: efectos de un solo uso de esta llamada (hoy, las [reaccion]). Es una propiedad NO enumerable:
+  // no entra en JSON.stringify ni en clonar, así que no se guarda y no se repite al restaurar una partida.
   function avanzar(P, st) {
+    Object.defineProperty(st, 'eventos', { value: [], enumerable: false, writable: true, configurable: true });
     for (var g = 0; g < 100000; g++) {
       var p = P.pasajes[st.label];
       var it = p && p.items[st.idx];
       if (!it) throw new Error('Pasaje "' + st.label + '" sin línea ' + st.idx);
       var e = st.escena;
       switch (it.tipo) {
-        case 'fondo': e.fondo = it.id; st.idx++; break;
+        case 'fondo': e.fondo = it.id; e.ilustracion = null; st.idx++; break;
+        case 'ilustracion': e.ilustracion = it.id; st.idx++; break;
+        case 'musica': e.musica = it.id; st.idx++; break;
+        case 'ambiente': e.ambiente = it.id; st.idx++; break;
         case 'entra':
           e.pj[it.id] = { lado: it.lado };
           if (!e.expr[it.id]) e.expr[it.id] = 'neutral';
           st.idx++; break;
         case 'sale': delete e.pj[it.id]; if (e.hablando === it.id) e.hablando = null; st.idx++; break;
+        case 'reaccion':
+          // Se descarta en silencio si el personaje no está en escena o una ilustración tapa a los personajes.
+          if (e.pj[it.id] && !e.ilustracion) st.eventos.push({ id: it.id, reaccion: it.reaccion, linea: it.linea });
+          st.idx++; break;
         case 'set':
           st.vars[it.nombre] = it.valor;
           if (st.sets.indexOf(it.nombre) < 0) st.sets.push(it.nombre);
@@ -488,10 +527,188 @@
     });
   }
 
+  /* ================= NUCLEO: AUDIO (música y ambiente) =================
+     Sin DOM: recibe el constructor de Audio y el resto por parámetro (env), así que corre bajo Node con un doble de prueba.
+     Archivos: audio/musica/{id}.mp3 y audio/ambiente/{id}.mp3 (las pistas del minijuego, juego_boceto y juego_final, viven en musica/).
+     Tres canales con volumen propio: musica, ambiente y juego. Todos en bucle. Un cambio de id hace fundido cruzado (FADE_MS);
+     el mismo id otra vez no hace nada. Los fundidos son una rampa por tiempo (setInterval, no requestAnimationFrame,
+     que se pausa en pestañas de fondo). Nada suena antes del primer gesto del usuario; si play() es rechazado por la política de
+     autoplay se reintenta en el siguiente gesto; un archivo que falta o no se puede decodificar se anota como fallo y no se reintenta. */
+  var AUDIO = {
+    VOL_MUSICA: 0.32,    // volumen máximo de la música de escena
+    VOL_AMBIENTE: 0.22,  // volumen máximo del sonido ambiente
+    VOL_JUEGO: 0.38,     // volumen máximo de la pista del minijuego
+    FADE_MS: 900,        // duración de un fundido completo (cruzado, entrada o salida)
+    PASO_MS: 50,         // cada cuánto avanza la rampa
+    FACTOR_RESUMEN: 0.5, // en el resumen y el comprobante, música y ambiente bajan a la mitad
+    CLAVE_SONIDO: 'introRoles_sonido_v1' // localStorage: '1' (sí) o '0' (no); aparte del guardado de la partida
+  };
+  function urlAudio(canal, id) {
+    return 'audio/' + (canal === 'ambiente' ? 'ambiente' : 'musica') + '/' + encodeURIComponent(id) + '.mp3';
+  }
+  function crearAudio(env) {
+    env = env || {};
+    var Ctor = env.Audio || null, store = env.storage || null;
+    var setI = env.setInterval || null, clearI = env.clearInterval || null;
+    var ahora = env.now || function () { return Date.now(); };
+    var MAXV = { musica: AUDIO.VOL_MUSICA, ambiente: AUDIO.VOL_AMBIENTE, juego: AUDIO.VOL_JUEGO };
+    var NOMBRES = ['musica', 'ambiente', 'juego'];
+    var sonidoOn = true;
+    try { if (store && store.getItem(AUDIO.CLAVE_SONIDO) === '0') sonidoOn = false; } catch (e) { /* sin almacenamiento */ }
+    var quiere = { musica: null, ambiente: null, juego: null };
+    var canales = { musica: { id: null, voz: null }, ambiente: { id: null, voz: null }, juego: { id: null, voz: null } };
+    var salientes = [], fallos = {};
+    var desbloqueado = false, oculto = false, resumen = false, timer = null, ultimo = 0;
+
+    function objetivo(canal) {
+      if (!sonidoOn) return 0;
+      if (canal === 'juego') return MAXV.juego;
+      if (quiere.juego) return 0; // el minijuego tapa la escena
+      return MAXV[canal] * (resumen ? AUDIO.FACTOR_RESUMEN : 1);
+    }
+    function nuevaVoz(canal, id) {
+      var url = urlAudio(canal, id);
+      return { canal: canal, id: id, url: url, max: MAXV[canal], vol: 0, obj: 0, a: null, pendiente: false, fallo: !!fallos[url], muerta: false };
+    }
+    function ponerVol(v, x) {
+      v.vol = x;
+      if (v.a) { try { v.a.volume = Math.max(0, Math.min(1, x)); } catch (e) { /* ignorar */ } }
+    }
+    function pausar(v) { if (v.a && !v.a.paused) { try { v.a.pause(); } catch (e) { /* ignorar */ } } }
+    function descartar(v) {
+      v.muerta = true; pausar(v);
+      var i = salientes.indexOf(v); if (i >= 0) salientes.splice(i, 1);
+    }
+    function marcarFallo(v) { v.fallo = true; fallos[v.url] = true; pausar(v); }
+    function crearElemento(v) {
+      if (v.a || v.fallo) return;
+      if (!Ctor) { marcarFallo(v); return; }
+      try {
+        var a = new Ctor(v.url);
+        a.loop = true; a.preload = 'auto'; a.volume = Math.max(0, Math.min(1, v.vol));
+        a.addEventListener('error', function () { if (!v.muerta) marcarFallo(v); });
+        v.a = a;
+      } catch (e) { marcarFallo(v); }
+    }
+    function fallarPlay(v, err) {
+      if (v.muerta) return;
+      var nombre = err && err.name;
+      if (nombre === 'AbortError') return;        // lo interrumpió un pause() nuestro
+      if (nombre === 'NotAllowedError') { v.pendiente = true; pausar(v); return; } // autoplay: se reintenta en el próximo gesto
+      marcarFallo(v);                              // archivo ausente o indecodificable: no se reintenta
+    }
+    function intentarPlay(v) {
+      var p;
+      try { p = v.a.play(); } catch (e) { fallarPlay(v, e); return; }
+      if (p && typeof p.catch === 'function') p.catch(function (err) { fallarPlay(v, err); });
+    }
+    function debeSonar(v) {
+      return desbloqueado && sonidoOn && !oculto && !v.fallo && !v.pendiente && !v.muerta && (v.obj > 0 || v.vol > 0);
+    }
+    function aplicar(v) {
+      if (v.muerta) return;
+      if (debeSonar(v)) {
+        if (!v.a) crearElemento(v);
+        if (v.a && v.a.paused) intentarPlay(v);
+      } else pausar(v);
+    }
+    function todas() {
+      var l = [];
+      NOMBRES.forEach(function (c) { if (canales[c].voz) l.push(canales[c].voz); });
+      return l.concat(salientes);
+    }
+    function sonando(v) { return !!(v.a && !v.a.paused); }
+    function necesitaTimer() {
+      return todas().some(function (v) { return !v.fallo && v.vol !== v.obj && (sonando(v) || v.obj < v.vol); });
+    }
+    function arrancarTimer() {
+      if (timer !== null || !setI || oculto || !necesitaTimer()) return;
+      ultimo = ahora();
+      timer = setI(function () {
+        var n = ahora(), dt = Math.min(Math.max(n - ultimo, 0), 250); ultimo = n;
+        tick(dt);
+      }, AUDIO.PASO_MS);
+    }
+    function pararTimer() { if (timer !== null && clearI) clearI(timer); timer = null; }
+    // Avanza todas las rampas dt milisegundos. Pública: la usan el temporizador y los tests.
+    function tick(dt) {
+      if (!oculto) {
+        todas().forEach(function (v) {
+          if (v.muerta || v.vol === v.obj) return;
+          if (v.fallo || (!sonando(v) && v.obj < v.vol)) ponerVol(v, v.obj);       // no suena: se acomoda sin rampa
+          else if (!sonando(v)) return;                                               // espera a poder arrancar
+          else {
+            var paso = v.max * dt / AUDIO.FADE_MS;
+            ponerVol(v, v.vol < v.obj ? Math.min(v.obj, v.vol + paso) : Math.max(v.obj, v.vol - paso));
+          }
+        });
+        salientes.slice().forEach(function (v) { if (v.vol <= 0 || v.fallo) descartar(v); });
+        todas().forEach(aplicar); // los que llegaron a 0 se pausan
+      }
+      if (!necesitaTimer()) pararTimer();
+    }
+    function reconciliar() {
+      NOMBRES.forEach(function (c) {
+        var ch = canales[c], q = quiere[c];
+        if (ch.id !== q) {
+          if (ch.voz) { ch.voz.obj = 0; salientes.push(ch.voz); }
+          ch.id = q; ch.voz = q ? nuevaVoz(c, q) : null;
+        }
+        if (ch.voz) ch.voz.obj = objetivo(c);
+      });
+      salientes.slice().forEach(function (v) {
+        v.obj = 0;
+        if (!v.a || v.vol <= 0 || v.fallo) descartar(v);
+      });
+      todas().forEach(aplicar);
+      arrancarTimer();
+    }
+
+    var M = {
+      tick: tick,
+      // Música y ambiente que pide la escena (null = nada). Mismo id que ya suena: no hace nada.
+      fijar: function (musica, ambiente) { quiere.musica = musica || null; quiere.ambiente = ambiente || null; reconciliar(); },
+      // Pista del minijuego (null al cerrarlo). Mientras haya una, música y ambiente se acallan.
+      juego: function (pista) { quiere.juego = pista || null; reconciliar(); },
+      mitad: function (b) { resumen = !!b; reconciliar(); },
+      // Primer gesto (o cualquiera posterior): habilita el audio y reintenta lo que el navegador había rechazado.
+      gesto: function () {
+        desbloqueado = true;
+        todas().forEach(function (v) { v.pendiente = false; });
+        reconciliar();
+      },
+      visible: function (v) {
+        oculto = !v;
+        if (oculto) pararTimer();
+        todas().forEach(aplicar);
+        arrancarTimer();
+      },
+      sonido: function (on) {
+        on = !!on;
+        sonidoOn = on;
+        try { if (store) store.setItem(AUDIO.CLAVE_SONIDO, on ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+        if (!on) { todas().forEach(function (v) { ponerVol(v, 0); v.obj = 0; }); salientes.slice().forEach(descartar); }
+        reconciliar();
+      },
+      sonidoActivo: function () { return sonidoOn; },
+      // Foto del estado para tests y depuración.
+      info: function () {
+        var r = { sonido: sonidoOn, desbloqueado: desbloqueado, salientes: salientes.length, timer: timer !== null };
+        NOMBRES.forEach(function (c) {
+          var ch = canales[c], v = ch.voz;
+          r[c] = { id: ch.id, vol: v ? v.vol : 0, obj: v ? v.obj : 0, sonando: v ? sonando(v) : false, fallo: v ? v.fallo : false, pendiente: v ? v.pendiente : false };
+        });
+        return r;
+      }
+    };
+    return M;
+  }
+
   var Motor = { normalizarNombre: normalizarNombre, crearCodigo: crearCodigo, decodificarCodigo: decodificarCodigo,
     verificarCodigo: verificarCodigo, partidaCompleta: partidaCompleta, respuestasDe: respuestasDe, diasDesde: diasDesde,
     fechaDeDias: fechaDeDias, limpiarCodigo: limpiarCodigo, parsear: parsear, nuevoEstado: nuevoEstado, avanzar: avanzar, elegir: elegir, clonar: clonar,
-    comparar: comparar, confirmarEquipo: confirmarEquipo, nombreRol: nombreRol, crearJuego: crearJuego, JUEGO: JUEGO };
+    comparar: comparar, confirmarEquipo: confirmarEquipo, nombreRol: nombreRol, crearJuego: crearJuego, JUEGO: JUEGO,
+    urlsArte: urlsArte, REACCIONES: REACCIONES, AUDIO: AUDIO, urlAudio: urlAudio, crearAudio: crearAudio, ROLES_CON_ARTE: false };
   root.Motor = Motor;
   if (typeof module !== 'undefined' && module.exports) module.exports = Motor;
 
@@ -537,12 +754,31 @@
     }
     function estadoInicial() { var e0 = nuevoEstado(); if (REV) e0.label = REV; return e0; }
 
+    /* ---- audio (la lógica vive en el núcleo: crearAudio) ---- */
+    var almacen = null;
+    try { almacen = window.localStorage; } catch (e) { almacen = null; }
+    var audio = crearAudio({
+      Audio: window.Audio, storage: almacen,
+      setInterval: function (f, ms) { return window.setInterval(f, ms); }, clearInterval: function (t) { window.clearInterval(t); }
+    });
+    // El navegador solo deja sonar tras un gesto: cualquiera de estos (incluidos los botones Empezar y Continuar) habilita el audio.
+    ['pointerup', 'click', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, audio.gesto, true); });
+    document.addEventListener('visibilitychange', function () { audio.visible(!document.hidden); });
+    audio.visible(!document.hidden);
+
     var st = nuevoEstado();
     var modo = 'inicio'; // inicio | titulo | linea | menu | espera | resumen
     var item = null;
-    var elFrame = $('frame'), elStage = $('stage'), elFondo = $('fondo'), elPj = $('personajes'),
+    var elFrame = $('frame'), elStage = $('stage'), elFondo = $('fondo'), elIlu = $('ilustracion'), elPj = $('personajes'),
       elEsc = $('esc'), elCaja = $('caja'), elNombre = $('nombre'), elTexto = $('texto'),
       elMenu = $('menu'), elPreg = $('pregunta'), elOps = $('opciones'), elSr = $('sr');
+
+    // La tilde del arte (marca_check.png) reemplaza a la dibujada por CSS solo si cargo; si no, queda la de siempre.
+    (function () {
+      var im = new Image();
+      im.onload = function () { document.documentElement.classList.add('arte-check'); };
+      im.src = 'arte/ui/marca_check.png';
+    })();
 
     /* ---- guardado ---- */
     function guardar() {
@@ -560,22 +796,71 @@
         s.hist = s.hist || [];
         s.servilleta = s.servilleta || [];
         s.sets = s.sets || [];
+        s.escena.musica = s.escena.musica || null;
+        s.escena.ambiente = s.escena.ambiente || null;
         return s;
       } catch (e) { return null; }
     }
     function borrarGuardado() { if (REV) return; try { localStorage.removeItem(CLAVE); } catch (e) { } }
 
     /* ---- arte ---- */
-    var cache = {};
+    // cache[url]: lista de callbacks (cargando), true (cargó y quedó decodificada) o false (no existe).
+    var cache = {}, retenidas = {};
     function cargarImg(url, cb) {
       var c = cache[url];
       if (c === true || c === false) { cb(c); return; }
       if (c) { c.push(cb); return; }
       cache[url] = [cb];
       var im = new Image();
-      im.onload = function () { var l = cache[url]; cache[url] = true; l.forEach(function (f) { f(true); }); };
-      im.onerror = function () { var l = cache[url]; cache[url] = false; l.forEach(function (f) { f(false); }); };
+      function fin(ok) {
+        var l = cache[url]; cache[url] = ok;
+        if (ok) retenidas[url] = im; // se retiene la imagen para que el navegador no descarte la decodificación
+        l.forEach(function (f) { f(ok); });
+      }
+      im.onload = function () {
+        if (im.decode) im.decode().then(function () { fin(true); }, function () { fin(true); });
+        else fin(true);
+      };
+      im.onerror = function () { fin(false); };
       im.src = url;
+    }
+    // Prueba arte_web/*.webp y después arte/*.png; recuerda cuál anduvo (o que ninguna) para no reintentar.
+    var resuelto = {}, pendiente = {};
+    function resolverImg(tipo, id, expr, cb) {
+      var k = tipo + '|' + id + '|' + (expr || '');
+      if (resuelto.hasOwnProperty(k)) { cb(resuelto[k]); return; }
+      if (pendiente[k]) { pendiente[k].push(cb); return; }
+      pendiente[k] = [cb];
+      var cand = urlsArte(tipo, id, expr), i = 0;
+      function fin(u) {
+        resuelto[k] = u;
+        var l = pendiente[k]; delete pendiente[k];
+        l.forEach(function (f) { f(u); });
+      }
+      (function probar() {
+        if (i >= cand.length) { fin(null); return; }
+        var u = cand[i++];
+        cargarImg(u, function (ok) { if (ok) fin(u); else probar(); });
+      })();
+    }
+    // Precarga lo que van a pedir las próximas líneas del pasaje (y el arranque de los destinos de un menú o [ir]).
+    function precargar(label, idx, limite, prof) {
+      var p = P.pasajes[label];
+      if (!p) return;
+      var ex = {}, i, it, nada = function () { };
+      if (prof === 0) Object.keys(st.escena.expr).forEach(function (k) { ex[k] = st.escena.expr[k]; });
+      for (i = idx; i < p.items.length && i < idx + limite; i++) {
+        it = p.items[i];
+        if (it.tipo === 'fondo') resolverImg('fondo', it.id, null, nada);
+        else if (it.tipo === 'ilustracion') { if (it.id) resolverImg('ilustracion', it.id, null, nada); }
+        else if (it.tipo === 'entra') { if (!ex[it.id]) ex[it.id] = 'neutral'; resolverImg('personaje', it.id, ex[it.id], nada); }
+        else if (it.tipo === 'dialogo') { ex[it.quien] = it.expr || ex[it.quien] || 'neutral'; resolverImg('personaje', it.quien, ex[it.quien], nada); }
+        else if (it.tipo === 'ir') { if (prof < 2) precargar(it.destino, 0, 12, prof + 1); return; }
+        else if (it.tipo === 'menu') {
+          if (prof < 2) it.opciones.forEach(function (o) { if (o.destino) precargar(o.destino, 0, 8, prof + 1); });
+          return;
+        } else if (it.tipo === 'fin') return;
+      }
     }
 
     function svgPersonaje(id, expr, color) {
@@ -599,8 +884,8 @@
         '<circle cx="100" cy="100" r="50" fill="#fff" ' + O + '/>' +
         '<path d="M50 98 Q52 40 100 44 Q148 40 150 98 Q130 70 100 70 Q70 70 50 98 Z" fill="' + color + '" ' + O + '/>' +
         cara +
-        '<rect x="30" y="360" width="140" height="26" fill="#fff" ' + O + '/>' +
-        '<text x="100" y="378" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="13" fill="#111">' + esc(id + ' · ' + expr) + '</text>' +
+        '<rect x="30" y="208" width="140" height="26" fill="#fff" ' + O + '/>' +
+        '<text x="100" y="226" text-anchor="middle" font-family="Consolas,Menlo,monospace" font-size="13" fill="#111">' + esc(id + ' · ' + expr) + '</text>' +
         '</svg>';
     }
     function svgFondo(id) {
@@ -615,46 +900,122 @@
     }
 
     /* ---- escena ---- */
-    var fondoActual = null;
+    var fondoActual = null, iluActual = null;
     var pjEls = {};
-    function pintarEscena() {
+    function pintarIlustracion(id) {
+      id = id || null;
+      if (id === iluActual) return;
+      iluActual = id;
+      elIlu.innerHTML = ''; elIlu.hidden = true; elIlu.classList.remove('visible'); elPj.hidden = false;
+      if (!id) return;
+      resolverImg('ilustracion', id, null, function (url) {
+        if (iluActual !== id || !url) return; // si no carga, se ignora: los personajes siguen visibles
+        elIlu.innerHTML = '<img alt="" src="' + url + '">';
+        elIlu.hidden = false; elPj.hidden = true;
+        if (!reducido) { void elIlu.offsetWidth; elIlu.classList.add('visible'); } else elIlu.classList.add('visible');
+      });
+    }
+
+    /* Cada personaje son 4 capas anidadas, para que las transformaciones no se pisen:
+       .pj (posición + entrada/salida) > .pj-resp (respiración) > .pj-acc (salto de turno y reacciones) > .pj-fig (imágenes). */
+    function crearPj(id) {
+      var pj = el('div', 'pj'), resp = el('div', 'pj-resp'), acc = el('div', 'pj-acc'), fig = el('div', 'pj-fig');
+      acc.appendChild(fig); resp.appendChild(acc); pj.appendChild(resp);
+      var h = parseInt(hash(id), 36) || 0; // fase y duración de la respiración distintas por personaje
+      pj.style.setProperty('--fase', '-' + ((h % 45) / 10) + 's');
+      pj.style.setProperty('--dur-resp', (4.2 + (h % 7) / 10) + 's');
+      pj._acc = acc; pj._fig = fig; pj._anim = null;
+      pj.addEventListener('animationend', function (ev) {
+        if (ev.target === pj && ev.animationName === 'pj-entra') pj.classList.remove('entra');
+      });
+      return pj;
+    }
+    function quitarPj(id, rapido) {
+      var pj = pjEls[id];
+      delete pjEls[id];
+      if (!pj) return;
+      if (rapido || reducido) { pj.remove(); return; }
+      pj.classList.remove('entra'); pj.classList.add('sale');
+      setTimeout(function () { pj.remove(); }, 320);
+    }
+    // Pone la imagen nueva (ya decodificada) encima y recién después saca la vieja: sin parpadeo.
+    function ponerFigura(fig, nodo, fundir) {
+      var viejos = Array.prototype.slice.call(fig.children);
+      var anim = fundir && viejos.length && !reducido;
+      nodo.classList.add('pj-capa');
+      if (anim) nodo.classList.add('nuevo');
+      fig.appendChild(nodo);
+      function sacar() { viejos.forEach(function (v) { if (v.parentNode === fig) fig.removeChild(v); }); }
+      if (anim) { void nodo.offsetWidth; nodo.classList.remove('nuevo'); setTimeout(sacar, 190); } else sacar();
+    }
+    function pintarEscena(quieto) {
       var e = st.escena;
+      pintarIlustracion(e.ilustracion);
       if (e.fondo !== fondoActual) {
         fondoActual = e.fondo;
-        elFondo.innerHTML = '';
-        if (e.fondo) {
-          var idf = e.fondo;
-          var url = 'arte/fondos/' + encodeURIComponent(idf) + '.png';
-          cargarImg(url, function (ok) {
+        if (!e.fondo) elFondo.innerHTML = '';
+        else {
+          var idf = e.fondo; // el fondo anterior queda hasta que el nuevo esté listo
+          resolverImg('fondo', idf, null, function (url) {
             if (fondoActual !== idf) return;
-            elFondo.innerHTML = ok ? '<img alt="" src="' + url + '">' : svgFondo(idf);
+            elFondo.innerHTML = url ? '<img alt="" src="' + url + '">' : svgFondo(idf);
           });
         }
       }
       Object.keys(pjEls).forEach(function (id) {
-        if (!e.pj[id]) { pjEls[id].remove(); delete pjEls[id]; }
+        if (!e.pj[id]) quitarPj(id, quieto);
       });
       Object.keys(e.pj).forEach(function (id) {
         var info = e.pj[id], expr = e.expr[id] || 'neutral', pj = pjEls[id];
         if (!pj) {
-          pj = el('div', 'pj' + (reducido ? '' : ' entra'));
+          pj = crearPj(id);
+          if (!reducido && !quieto) pj.classList.add('entra');
           pjEls[id] = pj; elPj.appendChild(pj);
         }
         pj.setAttribute('data-lado', info.lado);
+        // Atenuado: todos menos quien habla. En narración (hablando = null) nadie se atenúa.
         pj.classList.toggle('atenuado', !!e.hablando && e.hablando !== id);
         pj.classList.toggle('activo', e.hablando === id);
         if (pj.getAttribute('data-expr') !== expr) {
+          var primera = !pj.hasAttribute('data-expr');
           pj.setAttribute('data-expr', expr);
-          var url = 'arte/personajes/' + encodeURIComponent(id) + '_' + encodeURIComponent(expr) + '.png';
-          cargarImg(url, function (ok) {
-            if (pj.getAttribute('data-expr') !== expr) return;
-            pj.innerHTML = ok ? '<img alt="' + esc(P.personajes[id].nombre) + '" src="' + url + '">'
-              : svgPersonaje(id, expr, P.personajes[id].color);
+          resolverImg('personaje', id, expr, function (url) {
+            if (pj.getAttribute('data-expr') !== expr || !pj.parentNode) return;
+            var nodo;
+            if (url) { nodo = new Image(); nodo.alt = P.personajes[id].nombre; nodo.draggable = false; nodo.src = url; }
+            else { nodo = el('div'); nodo.innerHTML = svgPersonaje(id, expr, P.personajes[id].color); }
+            ponerFigura(pj._fig, nodo, !primera && !quieto);
           });
         }
       });
       var num = P.orden.indexOf(st.label) + 1;
       elEsc.textContent = 'esc ' + (num < 10 ? '0' : '') + num + ' · ' + st.label;
+    }
+
+    /* ---- movimiento por código (solo transform, nunca mueve el layout; nada de esto corre con movimiento reducido) ---- */
+    var MOV = {
+      cue: { dur: 220, kf: function () { return [{ transform: 'translateY(0)' }, { transform: 'translateY(-.8%)', offset: .4 }, { transform: 'translateY(.2%)', offset: .75 }, { transform: 'translateY(0)' }]; } },
+      salto: { dur: 520, kf: function () { return [{ transform: 'translateY(0)' }, { transform: 'translateY(-2.6%)', offset: .4 }, { transform: 'translateY(0)', offset: .75 }, { transform: 'translateY(-.7%)', offset: .88 }, { transform: 'translateY(0)' }]; } },
+      temblor: { dur: 400, kf: function () { return [0, -1, 1, -1, 1, -.5, 0].map(function (x) { return { transform: 'translateX(' + x + '%)' }; }); } },
+      susto: { dur: 520, kf: function (dir) { return [{ transform: 'none' }, { transform: 'translateY(-.8%) rotate(' + (2.6 * dir) + 'deg)', offset: .25 }, { transform: 'translateY(-.8%) rotate(' + (2.6 * dir) + 'deg)', offset: .5 }, { transform: 'none' }]; } },
+      asentir: { dur: 460, kf: function () { return [{ transform: 'translateY(0)' }, { transform: 'translateY(1.1%)', offset: .25 }, { transform: 'translateY(0)', offset: .5 }, { transform: 'translateY(.7%)', offset: .75 }, { transform: 'translateY(0)' }]; } }
+    };
+    function moverPj(id, tipo) {
+      var pj = pjEls[id], m = MOV[tipo];
+      if (!pj || !m || reducido || elPj.hidden || !pj._acc.animate) return false;
+      var lado = pj.getAttribute('data-lado'), dir = lado === 'izq' ? -1 : 1; // el susto se echa hacia atrás: lejos del centro
+      if (pj._anim) pj._anim.cancel();
+      pj._anim = pj._acc.animate(m.kf(dir), { duration: m.dur, easing: 'ease-out' });
+      return true;
+    }
+    // Reacciones del paso ([reaccion], que no esperan al jugador) y el saltito de quien empieza a hablar.
+    function animarPaso() {
+      var reac = {};
+      (st.eventos || []).forEach(function (ev) { reac[ev.id] = true; moverPj(ev.id, ev.reaccion); });
+      if (item && item.tipo === 'dialogo' && !reac[item.quien]) {
+        var q = pjEls[item.quien];
+        if (q && !q.classList.contains('entra')) moverPj(item.quien, 'cue');
+      }
     }
 
     /* ---- maquina de escribir ---- */
@@ -688,7 +1049,10 @@
     function paso(sinHist) {
       detenerJuego();
       item = avanzar(P, st);
-      pintarEscena();
+      audio.fijar(st.escena.musica, st.escena.ambiente);
+      pintarEscena(!!sinHist);
+      precargar(st.label, st.idx, 30, 0);
+      if (!sinHist) animarPaso();
       $('titulo').hidden = true; $('carta').hidden = true; $('equipo').hidden = true;
       elMenu.hidden = true; elCaja.hidden = true;
       if (item.tipo === 'titulo') {
@@ -728,6 +1092,7 @@
         if (!sinHist && item.prompt) pushHist({ t: 'pregunta', texto: item.prompt });
       } else if (item.tipo === 'rol') {
         modo = 'carta';
+        insigniaRol($('carta-ins'), item.id, item.nombre, $('carta').firstElementChild);
         $('carta-nombre').textContent = item.nombre;
         $('carta-que').textContent = item.que;
         $('carta-cine').textContent = item.cine;
@@ -826,12 +1191,35 @@
       if (act) lineas.push(act);
       return lineas;
     }
+    // Marco del comprobante descargable: solo trazos y rellenos nativos (nada de drawImage con PNG locales,
+    // que en file:// marca el canvas como contaminado y toDataURL/toBlob fallan). Queda dentro del margen de 100 px.
+    function dibujarMarco(c) {
+      c.save();
+      c.strokeStyle = '#272324';
+      c.lineWidth = 6;
+      c.strokeRect(53, 53, 1134, 1648);
+      c.strokeStyle = '#494348';
+      c.lineWidth = 2;
+      c.strokeRect(67, 67, 1106, 1620);
+      [60, 1180].forEach(function (x) {
+        [60, 1694].forEach(function (y) {
+          [[21, '#29252b'], [12, '#fff'], [7, '#29252b']].forEach(function (rc) {
+            var r = rc[0];
+            c.fillStyle = rc[1];
+            c.beginPath();
+            c.moveTo(x - r, y); c.lineTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r);
+            c.closePath(); c.fill();
+          });
+        });
+      });
+      c.restore();
+    }
     function dibujarComprobante(d) {
       var W = 1240, H = 1754, M = 100, AN = W - 2 * M, SANS = '"Segoe UI", system-ui, Roboto, Arial, sans-serif', MONO = 'Consolas, Menlo, "Courier New", monospace';
       var lienzo = document.createElement('canvas'); lienzo.width = W; lienzo.height = H;
       var c = lienzo.getContext('2d');
       c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-      c.strokeStyle = '#111'; c.lineWidth = 6; c.strokeRect(50, 50, W - 100, H - 100);
+      dibujarMarco(c); // marco por codigo: sin drawImage, para que el canvas no se contamine en file://
       c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#111';
       var y = 150;
       function texto(t, fuente, alto, x) { c.font = fuente; envolver(c, t, AN - (x ? x - M : 0)).forEach(function (l) { c.fillText(l, x || M, y); y += alto; }); }
@@ -939,6 +1327,7 @@
     var capaAbierta = null, foco = null;
     function abrir(id) {
       cerrarCapas();
+      audio.mitad(id === 'resumen' || id === 'comprobante'); // en el resumen y el comprobante la música baja a la mitad
       foco = document.activeElement;
       capaAbierta = id;
       var c = $(id); c.hidden = false;
@@ -950,6 +1339,7 @@
     function cerrarCapas() {
       ['inicio', 'resumen', 'historial', 'confirmar', 'servilleta', 'comprobante'].forEach(function (i) { $(i).hidden = true; });
       capaAbierta = null;
+      audio.mitad(false);
     }
     function cerrarModalLigero() { // historial / confirmar
       $(capaAbierta).hidden = true; capaAbierta = null;
@@ -964,6 +1354,7 @@
       $('btn-servilleta').hidden = true;
       $('titulo').hidden = true;
       elMenu.hidden = true; elCaja.hidden = true;
+      audio.fijar(null, null); // la pantalla de inicio no tiene sonido
       var guardado = cargarGuardado();
       $('btn-continuar').hidden = !guardado;
       $('btn-empezar').textContent = guardado ? 'Empezar de nuevo' : 'Empezar';
@@ -974,7 +1365,9 @@
       st = estado;
       // reset visual
       Object.keys(pjEls).forEach(function (id) { pjEls[id].remove(); delete pjEls[id]; });
+      elPj.innerHTML = '';
       fondoActual = null; elFondo.innerHTML = '';
+      iluActual = null; elIlu.innerHTML = ''; elIlu.hidden = true; elPj.hidden = false;
       cerrarCapas();
       actualizarServilleta();
       paso(!!resumir);
@@ -998,18 +1391,57 @@
 
     /* ---- servilleta ---- */
     function actualizarServilleta() { $('btn-servilleta').hidden = !st.servilleta.length; }
+    /* Insignia de cada rol: monograma en un circulo de tinta, con color deterministico segun el id (acentos de los personajes + tinta).
+       Si algun dia hay dibujos en arte/ui/roles/{id}.png, poner Motor.ROLES_CON_ARTE = true: la imagen reemplaza al monograma
+       al cargar; si falla queda el monograma. Con la bandera en false (hoy) no se pide ningun archivo. */
+    var ACENTOS_ROL = ['#D85A30', '#1D9E75', '#534AB7', '#211B23'], PAPEL_RGB = [243, 238, 227];
+    function acentoRol(id) {
+      var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+      return ACENTOS_ROL[h % ACENTOS_ROL.length];
+    }
+    function tinteRol(hex) { // 28 % de acento sobre papel: el monograma en tinta queda con contraste alto
+      var c = [1, 3, 5].map(function (k, j) { return Math.round(parseInt(hex.substr(k, 2), 16) * 0.28 + PAPEL_RGB[j] * 0.72); });
+      return 'rgb(' + c.join(',') + ')';
+    }
+    function monograma(nombre) {
+      var ch = Array.from(nombre.trim()), pal = nombre.trim().split(/\s+/).filter(function (w, i) { return i === 0 || w.length > 3; });
+      if (pal.length >= 2) return (Array.from(pal[0])[0] + Array.from(pal[1])[0]).toUpperCase();
+      return (ch[0] || '?').toUpperCase() + (ch[1] || '').toLowerCase();
+    }
+    function insigniaRol(ins, id, nombre, dueno) {
+      var a = acentoRol(id);
+      [ins, dueno].forEach(function (x) { if (x) { x.style.setProperty('--acento', a); x.style.setProperty('--tinte', tinteRol(a)); } });
+      ins.textContent = '';
+      ins.classList.remove('con-arte');
+      ins.appendChild(el('span', 'rol-mono', monograma(nombre)));
+      if (Motor.ROLES_CON_ARTE) {
+        var im = new Image(); im.alt = '';
+        im.onload = function () { if (im.naturalWidth > 0) ins.classList.add('con-arte'); };
+        im.onerror = function () { if (im.parentNode) im.parentNode.removeChild(im); };
+        im.src = 'arte/ui/roles/' + encodeURIComponent(id) + '.png';
+        ins.appendChild(im);
+      }
+    }
     function abrirServilleta() {
       var c = $('servilleta-lista'); c.innerHTML = '';
-      st.servilleta.forEach(function (id, i) {
+      var total = Object.keys(P.roles).length, n = 0;
+      st.servilleta.forEach(function (id) {
         var r = P.roles[id]; if (!r) return;
-        var f = el('article', 'nota');
-        f.style.transform = 'rotate(' + ((i % 2 ? 1 : -1) * (0.5 + (i % 3) * 0.4)) + 'deg)';
-        f.appendChild(el('h3', null, r.nombre));
-        f.appendChild(el('p', null, r.que));
-        var cine = el('p', 'cine'); cine.appendChild(el('strong', null, 'En cine: ')); cine.appendChild(document.createTextNode(r.cine));
-        f.appendChild(cine);
+        n++;
+        var f = el('article', 'rol-nota');
+        f.appendChild(el('span', 'rol-num', String(n)));
+        var cu = el('div', 'rol-cuerpo'), ca = el('div', 'rol-cabeza'), ins = el('span', 'rol-ins');
+        ins.setAttribute('aria-hidden', 'true'); insigniaRol(ins, id, r.nombre, f);
+        ca.appendChild(ins); ca.appendChild(el('h3', null, r.nombre));
+        cu.appendChild(ca);
+        cu.appendChild(el('p', 'rol-que', r.que));
+        var cine = el('p', 'rol-cine'); cine.appendChild(el('span', 'rol-tag', 'En cine')); cine.appendChild(document.createTextNode(' ' + r.cine));
+        cu.appendChild(cine);
+        f.appendChild(cu);
         c.appendChild(f);
       });
+      if (!n) c.appendChild(el('p', 'serv-vacia', 'Todavía no anotaste ningún rol.'));
+      $('servilleta-cuenta').textContent = n + ' de ' + total + (total === 1 ? ' rol' : ' roles');
       abrir('servilleta');
     }
 
@@ -1063,6 +1495,20 @@
     var juego = null;
     var elJ = $('juego'), cv = $('juego-canvas'), ctx = cv.getContext('2d');
     var VW = 240, VH = 150, SUELO = 110, escalaJ = 1;
+    /* arte del minijuego (arte/azotea/): se precarga al iniciar; cada elemento sin imagen se dibuja por codigo */
+    var ARTE_NOMBRES = ['cielo', 'lejos', 'medio', 'techo_fachada', 'techo_tapa', 'bandera', 'mara_quieta', 'mara_corre', 'mara_salta', 'mara_cae'];
+    var ARTE = {};
+    ARTE_NOMBRES.forEach(function (n) {
+      var r = ARTE[n] = { img: null, ok: false };
+      try {
+        r.img = new Image();
+        r.img.onload = function () { r.ok = r.img.naturalWidth > 0; };
+        r.img.onerror = function () { r.ok = false; };
+        r.img.src = 'arte/azotea/' + n + '.png';
+      } catch (e) { r.ok = false; }
+    });
+    /* con aspecto "boceto" ningun elemento usa arte: todo se dibuja por codigo, como antes de que existiera el arte */
+    function arte(n) { if (juego && juego.it && juego.it.aspecto === 'boceto') return null; var r = ARTE[n]; return r && r.ok ? r.img : null; }
     var NOMBRE_ESTADO = { espera: 'Corriendo', corriendo: 'Corriendo', saltando: 'Saltando', cayendo: 'Cayendo', reapareciendo: 'Reapareciendo', fin: 'Corriendo' };
     var TITULO_MODO = { pelicula: 'Modo película: no hace falta tocar nada', juego: 'Modo juego', estados: 'Modo estados: con las costuras a la vista' };
 
@@ -1070,6 +1516,7 @@
       if (juego && juego.raf) cancelAnimationFrame(juego.raf);
       juego = null;
       elJ.hidden = true;
+      audio.juego(null);
     }
     function prepararJuego() {
       var m = juego.it.modo, jugable = m !== 'pelicula';
@@ -1087,6 +1534,7 @@
       modo = 'juego';
       elCaja.hidden = true; elMenu.hidden = true;
       juego = { it: it, J: null, last: 0, raf: 0, finT: 0, finHecho: false };
+      audio.juego(it.aspecto === 'boceto' ? 'juego_boceto' : 'juego_final'); // misma pista en pelicula, juego y estados
       elJ.hidden = false;
       prepararJuego();
       juego.raf = requestAnimationFrame(bucleJuego);
@@ -1152,12 +1600,46 @@
       var s = cv.width / VW; escalaJ = s;
       ctx.setTransform(s, 0, 0, s, 0, 0);
       ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]);
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#F3EEE3'; ctx.fillRect(0, 0, VW, VH);
       var cam = Math.min(Math.max(J.x - 70, -12), ult.x1 - VW + 40);
+      var imgCielo = arte('cielo');
+      if (imgCielo) ctx.drawImage(imgCielo, 0, 0, 480, 300, 0, 0, VW, VH);
+      var par = [['lejos', 0.25], ['medio', 0.5]];
+      for (var pi = 0; pi < par.length; pi++) {
+        var imgP = arte(par[pi][0]);
+        if (!imgP) continue;
+        var po = -(((cam * par[pi][1]) % 480) + 480) % 480; // en (-480, 0]
+        var pox = Math.round(po * s) / s;
+        ctx.drawImage(imgP, 0, 0, 960, 300, pox, 0, 480 + 1 / s, VH);
+        ctx.drawImage(imgP, 0, 0, 960, 300, pox + 480, 0, 480 + 1 / s, VH);
+      }
+      // Sombra bajo la línea de techo: sin esto el decorado lejano rellena
+      // los huecos y parecen edificios en vez de vacío.
+      if (imgCielo) {
+        var gv = ctx.createLinearGradient(0, SUELO - 4, 0, VH);
+        gv.addColorStop(0, 'rgba(43,32,52,0)');
+        gv.addColorStop(0.35, 'rgba(43,32,52,0.6)');
+        gv.addColorStop(1, 'rgba(43,32,52,0.85)');
+        ctx.fillStyle = gv;
+        ctx.fillRect(0, SUELO - 4, VW, VH - SUELO + 4);
+      }
       ctx.lineWidth = 2 / s; ctx.strokeStyle = '#111';
+      var imgFach = arte('techo_fachada');
       T.forEach(function (r) {
         var x0 = r.x0 - cam, w = r.x1 - r.x0;
         if (x0 > VW || x0 + w < 0) return;
+        if (imgFach) {
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x0, SUELO, w, VH - SUELO); ctx.clip();
+          for (var tx = 0; tx < w; tx += 64) {
+            var dx = Math.round((x0 + tx) * s) / s;
+            ctx.drawImage(imgFach, 0, 0, 128, 80, dx, SUELO, 64 + 1 / s, 40);
+          }
+          ctx.restore();
+          return;
+        }
         ctx.fillStyle = '#fff'; ctx.fillRect(x0, SUELO, w, VH - SUELO); ctx.strokeRect(x0, SUELO, w, VH - SUELO);
         ctx.lineWidth = 1 / s; ctx.fillStyle = '#F3EEE3';
         for (var wx = x0 + 10; wx < x0 + w - 14; wx += 22) {
@@ -1166,9 +1648,14 @@
         ctx.lineWidth = 2 / s;
       });
       // bandera de llegada
-      var fx = ult.x1 - 12 - cam;
-      ctx.beginPath(); ctx.moveTo(fx, SUELO); ctx.lineTo(fx, SUELO - 26); ctx.stroke();
-      ctx.fillStyle = '#1D9E75'; ctx.beginPath(); ctx.moveTo(fx, SUELO - 26); ctx.lineTo(fx + 12, SUELO - 21); ctx.lineTo(fx, SUELO - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // un poco a la derecha de donde frena Mara (x1 - 10) para que no la tape; con la camara tope (x1 - VW + 40) queda en pantalla x = VW - 44
+      var fx = ult.x1 - 4 - cam, imgBand = arte('bandera');
+      if (imgBand) {
+        if (fx > -24 && fx < VW + 24) ctx.drawImage(imgBand, 0, 0, 48, 64, fx - 12, SUELO - 32, 24, 32);
+      } else {
+        ctx.beginPath(); ctx.moveTo(fx, SUELO); ctx.lineTo(fx, SUELO - 26); ctx.stroke();
+        ctx.fillStyle = '#1D9E75'; ctx.beginPath(); ctx.moveTo(fx, SUELO - 26); ctx.lineTo(fx + 12, SUELO - 21); ctx.lineTo(fx, SUELO - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
       // zonas de salto (ayuda tras varias caidas en el mismo hueco)
       for (var g = 0; g < T.length - 1; g++) {
         var z = J.zona(g);
@@ -1181,21 +1668,23 @@
         for (var hx = zx - 12; hx < zx + zw; hx += 5) { ctx.beginPath(); ctx.moveTo(hx, SUELO + 12); ctx.lineTo(hx + 12, SUELO); ctx.stroke(); }
         ctx.restore();
         ctx.strokeStyle = '#D85A30'; ctx.lineWidth = 1.5 / s; ctx.strokeRect(zx, SUELO, zw, 12);
-        ctx.font = 'bold 9px Consolas, Menlo, monospace'; ctx.textAlign = 'center';
+        ctx.font = 'bold 11px Consolas, Menlo, monospace'; ctx.textAlign = 'center';
         var lw = ctx.measureText('Saltá acá').width + 6, lx = zx + zw / 2;
-        ctx.fillStyle = '#fff'; ctx.fillRect(lx - lw / 2, SUELO - 13, lw, 11);
-        ctx.strokeStyle = '#111'; ctx.lineWidth = 1 / s; ctx.strokeRect(lx - lw / 2, SUELO - 13, lw, 11);
-        ctx.fillStyle = '#111'; ctx.fillText('Saltá acá', lx, SUELO - 5);
+        ctx.fillStyle = '#fff'; ctx.fillRect(lx - lw / 2, SUELO + 14, lw, 15);
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 1 / s; ctx.strokeRect(lx - lw / 2, SUELO + 14, lw, 15);
+        ctx.fillStyle = '#111'; ctx.fillText('Saltá acá', lx, SUELO + 25);
       }
       ctx.strokeStyle = '#111';
-      if (ver) {
-        ctx.setLineDash([4 / s * 1.5, 3 / s * 1.5]); ctx.lineWidth = 1.5 / s; ctx.strokeStyle = '#1D9E75';
-        T.forEach(function (r) { ctx.strokeRect(r.x0 - cam, SUELO, r.x1 - r.x0, 40); });
-        ctx.setLineDash([]);
-      }
       var mx = J.x - cam, my = SUELO - J.y;
       dibujarMara(mx, my, J);
       if (ver) {
+        // contornos de colision con colchon claro debajo para que se lean sobre el arte pintado
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4 / s;
+        T.forEach(function (r) { ctx.strokeRect(r.x0 - cam, SUELO, r.x1 - r.x0, 40); });
+        ctx.setLineDash([4 / s * 1.5, 3 / s * 1.5]); ctx.lineWidth = 1.5 / s; ctx.strokeStyle = '#0E6B4F';
+        T.forEach(function (r) { ctx.strokeRect(r.x0 - cam, SUELO, r.x1 - r.x0, 40); });
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4 / s; ctx.strokeRect(mx - 5, my - 30, 10, 30);
         ctx.lineWidth = 1.5 / s; ctx.strokeStyle = '#D85A30'; ctx.strokeRect(mx - 5, my - 30, 10, 30);
         var txt = NOMBRE_ESTADO[J.estado];
         ctx.font = 'bold 9px Consolas, Menlo, monospace'; ctx.textAlign = 'center';
@@ -1223,6 +1712,21 @@
       var s = escalaJ, est = J.estado, cae = est === 'cayendo', salta = est === 'saltando';
       if (est === 'reapareciendo' && !reducido && Math.floor(J.tEstado * 14) % 2) return;
       var ph = J.x * 0.22, t = J.t;
+      var pose = null, fr = 0, nimg;
+      if (cae) { pose = 'mara_cae'; fr = Math.floor(t * 3) % 2; }
+      else if (salta) { pose = 'mara_salta'; fr = J.vy > 0 ? 0 : 1; }
+      else if (!J.empezado) { pose = 'mara_quieta'; }
+      else { pose = 'mara_corre'; fr = Math.floor((((ph / (Math.PI * 2)) % 1) + 1) % 1 * 8) % 8; }
+      nimg = arte(pose);
+      if (nimg) {
+        ctx.save();
+        ctx.translate(x, y - 8);
+        if (cae) ctx.rotate(Math.sin(t * 9) * 0.6);
+        // celda de 96x96 px dibujada a 48x48 u, ancla en los pies (centro inferior)
+        ctx.drawImage(nimg, 96 * fr, 0, 96, 96, -24, -40, 48, 48);
+        ctx.restore();
+        return;
+      }
       ctx.save();
       ctx.translate(x, y - 8);
       if (cae) ctx.rotate(Math.sin(t * 9) * 0.6);
@@ -1248,6 +1752,32 @@
     }
 
     /* ---- eventos ---- */
+    /* ---- interruptor de sonido (barra, pantalla de inicio y Historial; en pantallas angostas la barra no lo muestra) ---- */
+    var botonesSonido = ['btn-sonido', 'btn-sonido-inicio', 'btn-sonido-hist'].map($);
+    function pintarSonido() {
+      var on = audio.sonidoActivo();
+      botonesSonido.forEach(function (b) {
+        b.textContent = 'Sonido: ' + (on ? 'sí' : 'no');
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    botonesSonido.forEach(function (b) {
+      b.addEventListener('click', function () {
+        audio.sonido(!audio.sonidoActivo()); pintarSonido();
+        if (b.id === 'btn-sonido' && b.blur) b.blur(); // con el foco ahi, Espacio lo volveria a apretar en vez de avanzar
+      });
+    });
+    pintarSonido();
+
+    /* ---- portada opcional de la pantalla de inicio: arte_web/ui/portada.webp, o arte/ui/portada.png ---- */
+    resolverImg('ui', 'portada', null, function (url) {
+      if (!url) return; // sin portada la pantalla de inicio queda como siempre
+      var img = $('portada').querySelector('img');
+      img.src = url;
+      $('portada').hidden = false;
+      $('inicio').classList.add('con-portada');
+    });
+
     elFrame.addEventListener('click', function (e) {
       if (e.target.closest('button')) return;
       siguiente();

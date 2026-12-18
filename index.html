@@ -11,11 +11,13 @@
 <main id="frame">
   <div id="stage">
     <div id="fondo"></div>
+    <div id="ilustracion" hidden aria-hidden="true"></div>
     <div id="personajes"></div>
-    <div id="esc" aria-hidden="true"></div>
   </div>
 
   <div id="barra">
+    <span id="esc" aria-hidden="true"></span>
+    <button type="button" id="btn-sonido" class="btn-sonido" aria-pressed="true">Sonido: sí</button>
     <button type="button" id="btn-servilleta" hidden>Servilleta</button>
     <button type="button" id="btn-historial">Historial</button>
     <button type="button" id="btn-reiniciar">Reiniciar</button>
@@ -42,7 +44,7 @@
     <div id="juego-barra">
       <span id="juego-caidas">Caídas: 0</span>
       <button type="button" id="btn-juego-empezar" class="grande">Empezar</button>
-      <button type="button" id="btn-juego-seguir" class="grande" hidden>Seguir</button>
+      <button type="button" id="btn-juego-seguir" class="grande primario con-icono ico-seguir" hidden>Seguir</button>
       <button type="button" id="btn-juego-otra" class="chico" hidden>Jugar de nuevo</button>
     </div>
   </section>
@@ -53,7 +55,7 @@
     <div id="equipo-pie">
       <span id="equipo-cuenta"></span>
       <span id="equipo-aviso" role="status" aria-live="polite"></span>
-      <button type="button" id="btn-equipo-confirmar" class="grande">Confirmar equipo</button>
+      <button type="button" id="btn-equipo-confirmar" class="grande primario con-icono ico-confirmar">Confirmar equipo</button>
     </div>
   </section>
 
@@ -68,32 +70,37 @@
 <div id="carta" class="capa" hidden>
   <div class="tarjeta nota-rol">
     <p class="etiqueta">Rol nuevo en la servilleta</p>
-    <h2 id="carta-nombre"></h2>
-    <p id="carta-que"></p>
-    <p class="cine"><strong>En cine:</strong> <span id="carta-cine"></span></p>
+    <div class="rol-cabeza"><span id="carta-ins" class="rol-ins" aria-hidden="true"></span><h2 id="carta-nombre"></h2></div>
+    <p id="carta-que" class="rol-que"></p>
+    <p class="rol-cine"><span class="rol-tag">En cine</span> <span id="carta-cine"></span></p>
   </div>
   <p class="ayuda">Tocá la pantalla o apretá Espacio para seguir</p>
 </div>
 
 <div id="servilleta" class="capa modal" hidden role="dialog" aria-label="Servilleta">
   <div class="tarjeta ancha servilleta">
-    <h2>Servilleta</h2>
+    <h2>La servilleta</h2>
+    <p id="servilleta-cuenta" class="serv-cuenta"></p>
     <div id="servilleta-lista"></div>
     <div class="botones">
-      <button type="button" id="btn-servilleta-cerrar" class="grande">Cerrar</button>
+      <button type="button" id="btn-servilleta-cerrar" class="grande con-icono ico-cerrar">Cerrar</button>
     </div>
   </div>
 </div>
 
 <div id="inicio" class="capa modal" hidden>
-  <div class="tarjeta">
-    <h1>¿Quién hace un videojuego?</h1>
-    <p class="sub">Una charla a la salida del cine</p>
-    <div class="botones">
-      <button type="button" id="btn-continuar" class="grande" hidden>Continuar</button>
-      <button type="button" id="btn-empezar" class="grande">Empezar</button>
+  <div class="inicio-col">
+    <figure id="portada" hidden><img alt="" draggable="false"></figure>
+    <div class="tarjeta">
+      <h1>¿Quién hace un videojuego?</h1>
+      <p class="sub">Una charla a la salida del cine</p>
+      <div class="botones">
+        <button type="button" id="btn-continuar" class="grande" hidden>Continuar</button>
+        <button type="button" id="btn-empezar" class="grande">Empezar</button>
+      </div>
+      <p class="sonido-fila"><button type="button" id="btn-sonido-inicio" class="chico btn-sonido" aria-pressed="true">Sonido: sí</button></p>
+      <p class="ayuda">Tocá la pantalla, hacé clic o apretá Espacio o Enter para avanzar. Con las teclas 1, 2, 3... elegís una opción.</p>
     </div>
-    <p class="ayuda">Tocá la pantalla, hacé clic o apretá Espacio o Enter para avanzar. Con las teclas 1, 2, 3... elegís una opción.</p>
   </div>
 </div>
 
@@ -106,7 +113,7 @@
       <label for="comp-nombre">Nombre y apellido</label>
       <input type="text" id="comp-nombre" maxlength="80" autocomplete="name" required aria-describedby="comp-error">
       <p id="comp-error" class="comp-error" role="alert"></p>
-      <button type="button" id="btn-comprobante" class="grande">Generar comprobante</button>
+      <button type="button" id="btn-comprobante" class="grande primario con-icono ico-confirmar">Generar comprobante</button>
     </div>
     <p id="comprobante-revision" class="vars" hidden>Modo revisión: el comprobante se genera solo al terminar una partida completa.</p>
     <p id="resumen-cuenta" class="cuenta"></p>
@@ -137,7 +144,8 @@
     <h2>Historial</h2>
     <div id="historial-lista"></div>
     <div class="botones">
-      <button type="button" id="btn-historial-cerrar" class="grande">Cerrar</button>
+      <button type="button" id="btn-historial-cerrar" class="grande con-icono ico-cerrar">Cerrar</button>
+      <button type="button" id="btn-sonido-hist" class="grande btn-sonido" aria-pressed="true">Sonido: sí</button>
     </div>
   </div>
 </div>
