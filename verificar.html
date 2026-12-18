@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar comprobantes</title>
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body class="docente">
+<main class="pagina">
+  <h1>Verificar comprobantes</h1>
+  <p class="sub">¿Quién hace un videojuego? · página para docentes. No usa red ni guarda nada.</p>
+
+  <section class="panel" aria-labelledby="h-uno">
+    <h2 id="h-uno" style="margin-top:0">Verificar uno</h2>
+    <label for="v-nombre">Nombre y apellido</label>
+    <input type="text" id="v-nombre" autocomplete="off" placeholder="Como figura en el comprobante">
+    <label for="v-codigo">Código</label>
+    <input type="text" id="v-codigo" autocomplete="off" spellcheck="false" placeholder="Por ejemplo 7K2M-9QXT-4B">
+    <div class="botones"><button type="button" id="v-boton" class="grande">Verificar</button></div>
+    <div id="v-resultado" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-varios">
+    <h2 id="h-varios" style="margin-top:0">Verificar varios</h2>
+    <label for="m-texto">Una línea por estudiante, con el formato nombre; código</label>
+    <textarea id="m-texto" spellcheck="false" placeholder="Vera Pérez; 7K2M-9QXT-4B"></textarea>
+    <div class="botones"><button type="button" id="m-boton" class="grande">Verificar todos</button></div>
+    <div id="m-resultado" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="js/guion.js"></script>
+<script src="js/motor.js"></script>
+<script>
+(function () {
+  'use strict';
+  var P = Motor.parsear(String(window.GUION || ''));
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function nombreRol(id) { return Motor.nombreRol(P, id); }
+
+  if (P.errores.length) {
+    var m = el('p', 'comp-error', 'El guion tiene errores (línea ' + P.errores[0].linea + '): ' + P.errores[0].mensaje + ' Abrí index.html para verlos todos.');
+    document.querySelector('.pagina').insertBefore(m, document.querySelector('.panel'));
+  }
+
+  function unoResultado(nombre, codigo) {
+    if (!String(nombre).trim()) return { valido: false, motivo: 'Falta el nombre.' };
+    if (!String(codigo).trim()) return { valido: false, motivo: 'Falta el código.' };
+    return Motor.verificarCodigo(P, nombre, codigo);
+  }
+
+  $('v-boton').addEventListener('click', function () {
+    var r = unoResultado($('v-nombre').value, $('v-codigo').value), cont = $('v-resultado');
+    cont.innerHTML = '';
+    var caja = el('div', 'resultado ' + (r.valido ? 'ok' : 'mal'));
+    if (!r.valido) {
+      caja.appendChild(el('h3', null, 'Código no válido'));
+      caja.appendChild(el('p', null, r.motivo));
+    } else {
+      caja.appendChild(el('h3', null, 'Código válido'));
+      caja.appendChild(el('p', null, 'Fecha: ' + r.fecha));
+      caja.appendChild(el('p', null, 'Respuestas correctas: ' + r.correctas + ' de ' + r.total));
+      var ul = el('ul');
+      P.preguntas.forEach(function (id, i) { ul.appendChild(el('li', null, nombreRol(id) + ': ' + (r.respuestas[i] ? 'Correcto' : 'A repasar'))); });
+      caja.appendChild(ul);
+      caja.appendChild(el('p', null, 'Equipo: ' + (r.equipo.length ? r.equipo.map(nombreRol).join(', ') : 'sin datos')));
+    }
+    cont.appendChild(caja);
+  });
+
+  $('m-boton').addEventListener('click', function () {
+    var lineas = $('m-texto').value.split(/\r?\n/).filter(function (l) { return l.trim(); }), cont = $('m-resultado');
+    cont.innerHTML = '';
+    if (!lineas.length) { cont.appendChild(el('p', 'comp-error', 'Pegá al menos una línea con el formato nombre; código.')); return; }
+    var tabla = el('table'), cab = el('tr');
+    ['Nombre', 'Válido', 'Correctas', 'Fecha', 'Motivo'].forEach(function (t) { cab.appendChild(el('th', null, t)); });
+    tabla.appendChild(cab);
+    var buenos = 0;
+    lineas.forEach(function (l) {
+      var k = l.lastIndexOf(';'), nombre = k < 0 ? l : l.slice(0, k), codigo = k < 0 ? '' : l.slice(k + 1);
+      var r = k < 0 ? { valido: false, motivo: 'Falta el ";" entre el nombre y el código.' } : unoResultado(nombre.trim(), codigo.trim());
+      if (r.valido) buenos++;
+      var f = el('tr');
+      f.appendChild(el('td', null, nombre.trim()));
+      f.appendChild(el('td', r.valido ? 'si' : 'no', r.valido ? 'sí' : 'no'));
+      f.appendChild(el('td', null, r.valido ? r.correctas + ' de ' + r.total : ''));
+      f.appendChild(el('td', null, r.valido ? r.fecha : ''));
+      f.appendChild(el('td', null, r.valido ? '' : r.motivo));
+      tabla.appendChild(f);
+    });
+    cont.appendChild(el('p', null, buenos + ' de ' + lineas.length + ' válidos.'));
+    cont.appendChild(tabla);
+  });
+})();
+</script>
+</body>
+</html>
