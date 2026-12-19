@@ -14,13 +14,15 @@
   var REACCIONES = ['salto', 'temblor', 'susto', 'asentir'];
 
   // Rutas candidatas de una imagen, en orden de prueba: primero la copia liviana (arte_web, webp),
-  // después el original (arte, png). tipo: 'personaje' | 'fondo' | 'ilustracion' | 'ui' (id = nombre del archivo, ej. portada). Función pura (la usa la interfaz y los tests).
+  // después el original (arte, png). tipo: 'personaje' | 'fondo' | 'ilustracion' | 'ui' (id = nombre del archivo, ej. portada) | 'rol' (garabato de un rol: ui/roles/{id}).
+  // Cada segmento va con encodeURIComponent (ids con tilde o ñ: diseño_juego -> dise%C3%B1o_juego), lo que anda igual por http y por file://. Función pura (la usa la interfaz y los tests).
   function urlsArte(tipo, id, expr) {
     var e = encodeURIComponent, base;
     if (tipo === 'personaje') base = 'personajes/' + e(id) + '_' + e(expr == null || expr === '' ? 'neutral' : expr);
     else if (tipo === 'fondo') base = 'fondos/' + e(id);
     else if (tipo === 'ilustracion') base = 'ilustraciones/' + e(id);
     else if (tipo === 'ui') base = 'ui/' + e(id);
+    else if (tipo === 'rol') base = 'ui/roles/' + e(id);
     else throw new Error('Tipo de arte desconocido: ' + tipo);
     return ['arte_web/' + base + '.webp', 'arte/' + base + '.png'];
   }
@@ -537,7 +539,7 @@
   var AUDIO = {
     VOL_MUSICA: 0.32,    // volumen máximo de la música de escena
     VOL_AMBIENTE: 0.22,  // volumen máximo del sonido ambiente
-    VOL_JUEGO: 0.38,     // volumen máximo de la pista del minijuego
+    VOL_JUEGO: 0.34,     // volumen máximo de la pista del minijuego
     FADE_MS: 900,        // duración de un fundido completo (cruzado, entrada o salida)
     PASO_MS: 50,         // cada cuánto avanza la rampa
     FACTOR_RESUMEN: 0.5, // en el resumen y el comprobante, música y ambiente bajan a la mitad
@@ -708,7 +710,7 @@
     verificarCodigo: verificarCodigo, partidaCompleta: partidaCompleta, respuestasDe: respuestasDe, diasDesde: diasDesde,
     fechaDeDias: fechaDeDias, limpiarCodigo: limpiarCodigo, parsear: parsear, nuevoEstado: nuevoEstado, avanzar: avanzar, elegir: elegir, clonar: clonar,
     comparar: comparar, confirmarEquipo: confirmarEquipo, nombreRol: nombreRol, crearJuego: crearJuego, JUEGO: JUEGO,
-    urlsArte: urlsArte, REACCIONES: REACCIONES, AUDIO: AUDIO, urlAudio: urlAudio, crearAudio: crearAudio, ROLES_CON_ARTE: false };
+    urlsArte: urlsArte, REACCIONES: REACCIONES, AUDIO: AUDIO, urlAudio: urlAudio, crearAudio: crearAudio, ROLES_CON_ARTE: true };
   root.Motor = Motor;
   if (typeof module !== 'undefined' && module.exports) module.exports = Motor;
 
@@ -779,6 +781,34 @@
       im.onload = function () { document.documentElement.classList.add('arte-check'); };
       im.src = 'arte/ui/marca_check.png';
     })();
+
+    /* ---- pistas de scroll ----
+       Las barras nativas del celular son superpuestas y desaparecen: una lista larga parecia terminar donde se cortaba. Cada contenedor que scrollea
+       recibe .mas-abajo / .mas-arriba mientras quede contenido para ese lado (el CSS lo usa para desvanecer el borde y mostrar una sombra). */
+    var vigilados = [];
+    function marcarScroll(c) {
+      var max = c.scrollHeight - c.clientHeight, t = c.scrollTop;
+      c.classList.toggle('mas-abajo', max > 2 && t < max - 2);
+      c.classList.toggle('mas-arriba', max > 2 && t > 2);
+    }
+    function revisarScrolls() { vigilados.forEach(marcarScroll); }
+    ['servilleta-lista', 'equipo-lista', 'inicio', 'resumen', 'comprobante', 'historial', 'servilleta', 'errores', 'confirmar'].forEach(function (id) {
+      var c = $(id); if (!c) return;
+      vigilados.push(c);
+      c.addEventListener('scroll', function () { marcarScroll(c); }, { passive: true });
+    });
+
+    /* ---- papel de la servilleta (C11): solo si cargo, el CSS lo usa; si no, queda el dibujo por CSS ---- */
+    function ponerPapel(id, variable, clase) {
+      resolverImg('ui', id, null, function (url) {
+        if (!url) return;
+        var abs = url;
+        try { abs = new URL(url, document.baseURI).href; } catch (e) { /* navegador sin URL(): queda la ruta relativa */ }
+        document.documentElement.style.setProperty(variable, 'url("' + abs + '")');
+        document.documentElement.classList.add(clase);
+        revisarScrolls();
+      });
+    }
 
     /* ---- guardado ---- */
     function guardar() {
@@ -853,6 +883,7 @@
         it = p.items[i];
         if (it.tipo === 'fondo') resolverImg('fondo', it.id, null, nada);
         else if (it.tipo === 'ilustracion') { if (it.id) resolverImg('ilustracion', it.id, null, nada); }
+        else if (it.tipo === 'rol') { if (it.id && Motor.ROLES_CON_ARTE) resolverImg('rol', it.id, null, nada); }
         else if (it.tipo === 'entra') { if (!ex[it.id]) ex[it.id] = 'neutral'; resolverImg('personaje', it.id, ex[it.id], nada); }
         else if (it.tipo === 'dialogo') { ex[it.quien] = it.expr || ex[it.quien] || 'neutral'; resolverImg('personaje', it.quien, ex[it.quien], nada); }
         else if (it.tipo === 'ir') { if (prof < 2) precargar(it.destino, 0, 12, prof + 1); return; }
@@ -1331,6 +1362,7 @@
       foco = document.activeElement;
       capaAbierta = id;
       var c = $(id); c.hidden = false;
+      revisarScrolls();
       var b = c.querySelector('button');
       // En el resumen no se enfoca "Volver a jugar": quien viene apretando Espacio lo borraría sin leerlo.
       if (id === 'resumen' || id === 'servilleta' || id === 'comprobante') { c.setAttribute('tabindex', '-1'); c.focus({ preventScroll: true }); }
@@ -1392,8 +1424,8 @@
     /* ---- servilleta ---- */
     function actualizarServilleta() { $('btn-servilleta').hidden = !st.servilleta.length; }
     /* Insignia de cada rol: monograma en un circulo de tinta, con color deterministico segun el id (acentos de los personajes + tinta).
-       Si algun dia hay dibujos en arte/ui/roles/{id}.png, poner Motor.ROLES_CON_ARTE = true: la imagen reemplaza al monograma
-       al cargar; si falla queda el monograma. Con la bandera en false (hoy) no se pide ningun archivo. */
+       Con Motor.ROLES_CON_ARTE = true (hoy) se busca el garabato del rol (arte_web/ui/roles/{id}.webp, si no arte/ui/roles/{id}.png, via urlsArte)
+       y al cargar reemplaza al monograma (clase .con-arte); si no existe o falla queda el monograma. Con la bandera en false no se pide ningun archivo. */
     var ACENTOS_ROL = ['#D85A30', '#1D9E75', '#534AB7', '#211B23'], PAPEL_RGB = [243, 238, 227];
     function acentoRol(id) {
       var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
@@ -1413,13 +1445,17 @@
       [ins, dueno].forEach(function (x) { if (x) { x.style.setProperty('--acento', a); x.style.setProperty('--tinte', tinteRol(a)); } });
       ins.textContent = '';
       ins.classList.remove('con-arte');
+      ins.setAttribute('data-rol', id); // la carta reutiliza el mismo span para cada rol: si la respuesta llega tarde, no pisa a otro rol
       ins.appendChild(el('span', 'rol-mono', monograma(nombre)));
       if (Motor.ROLES_CON_ARTE) {
-        var im = new Image(); im.alt = '';
-        im.onload = function () { if (im.naturalWidth > 0) ins.classList.add('con-arte'); };
-        im.onerror = function () { if (im.parentNode) im.parentNode.removeChild(im); };
-        im.src = 'arte/ui/roles/' + encodeURIComponent(id) + '.png';
-        ins.appendChild(im);
+        resolverImg('rol', id, null, function (url) {
+          if (!url || ins.getAttribute('data-rol') !== id) return;
+          var im = new Image(); im.alt = '';
+          im.onload = function () { if (im.naturalWidth > 0 && ins.getAttribute('data-rol') === id) ins.classList.add('con-arte'); };
+          im.onerror = function () { if (im.parentNode) im.parentNode.removeChild(im); };
+          im.src = url;
+          ins.appendChild(im);
+        });
       }
     }
     function abrirServilleta() {
@@ -1443,6 +1479,7 @@
       if (!n) c.appendChild(el('p', 'serv-vacia', 'Todavía no anotaste ningún rol.'));
       $('servilleta-cuenta').textContent = n + ' de ' + total + (total === 1 ? ' rol' : ' roles');
       abrir('servilleta');
+      c.scrollTop = 0; revisarScrolls();
     }
 
     /* ---- seleccion de equipo ---- */
@@ -1463,6 +1500,7 @@
       });
       lista.scrollTop = 0;
       $('equipo').hidden = false;
+      revisarScrolls();
       $('equipo-aviso').textContent = '';
       actualizarEquipo();
       elSr.textContent = it.pregunta;
@@ -1778,6 +1816,9 @@
       $('inicio').classList.add('con-portada');
     });
 
+    ponerPapel('servilleta_hoja', '--img-hoja', 'arte-hoja');
+    ponerPapel('servilleta_nota', '--img-nota', 'arte-nota');
+
     elFrame.addEventListener('click', function (e) {
       if (e.target.closest('button')) return;
       siguiente();
@@ -1843,10 +1884,14 @@
       }
     });
 
+    var HAY_DVH = !!(window.CSS && CSS.supports && CSS.supports('height', '100dvh'));
     function escalar() {
+      // Sin dvh, 1vh mide el alto con la barra del navegador escondida y el borde de abajo queda tapado: se usa el alto visible real.
+      if (!HAY_DVH) document.documentElement.style.setProperty('--vh1', (window.innerHeight / 100) + 'px');
       var w = elStage.getBoundingClientRect().width;
       document.documentElement.style.setProperty('--u', (w / 100) + 'px');
       ajustarJuego();
+      revisarScrolls();
     }
     window.addEventListener('resize', escalar);
     window.addEventListener('orientationchange', escalar);

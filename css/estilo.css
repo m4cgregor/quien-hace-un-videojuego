@@ -18,10 +18,17 @@
   --velo-suave: linear-gradient(rgba(255, 252, 244, .45), rgba(255, 252, 244, .45)); /* fondos de pantalla completa */
   --velo-sel: linear-gradient(rgba(233, 205, 155, .72), rgba(233, 205, 155, .72));  /* hover / foco: papel mas oscuro y calido */
   --tex: 256px 256px;  /* papel.png (512) se muestra a la mitad */
+  /* 1 % del alto VISIBLE de la pantalla. 1vh en celular mide con la barra del navegador escondida: el borde de abajo
+     (botones de equipo, "Cerrar") quedaba tapado y no se podia llegar. Con dvh se ajusta solo; sin dvh (iOS < 15.4, Android viejo)
+     motor.js la pisa con window.innerHeight / 100. */
+  --vh1: 1vh;
+  --seg-arriba: env(safe-area-inset-top, 0px); --seg-der: env(safe-area-inset-right, 0px);
+  --seg-abajo: env(safe-area-inset-bottom, 0px); --seg-izq: env(safe-area-inset-left, 0px); /* muescas y barra de gestos (viewport-fit=cover) */
 }
+@supports (height: 100dvh) { :root { --vh1: 1dvh; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: var(--tinta); color: var(--tinta); font-family: var(--fuente); }
+html, body { margin: 0; height: 100%; background: var(--tinta); color: var(--tinta); font-family: var(--fuente); overscroll-behavior: none; } /* sin "tirar para recargar" ni rebote que cierre o mueva la pantalla */
 body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px dashed var(--tinta); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; } /* aro blanco: se ve tambien sobre fondos oscuros */
@@ -32,11 +39,8 @@ button:disabled { opacity: .6; cursor: default; }
 /* ---------- marco 16:9 ---------- */
 #frame {
   position: relative; overflow: hidden; background: var(--papel);
-  width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(var(--vh1) * 100 * 16 / 9));
   aspect-ratio: 16 / 9;
-}
-@supports (height: 100dvh) {
-  #frame { width: min(100vw, calc(100dvh * 16 / 9)); }
 }
 #stage { position: absolute; inset: 0; overflow: hidden; }
 #fondo, #personajes, #ilustracion { position: absolute; inset: 0; }
@@ -119,7 +123,13 @@ button.grande.primario::before { background-color: #FBF8F1; border-radius: 50%; 
 #ui {
   position: absolute; left: 3%; right: 3%; bottom: 3%; z-index: 4; max-height: 64%; overflow-y: auto;
   font-size: max(16px, calc(var(--u) * 2.3));
+  overscroll-behavior: contain;
 }
+/* #ui es un contenedor que SIEMPRE esta en el DOM y, en vertical (celular), tiene alto fijo (--alto-ui) aunque no tenga nada adentro. Como esta por encima
+   (z-index 4) de #equipo y #juego (z-index 3), su caja vacia se comia los toques: la lista de roles de la seleccion de equipo no scrolleaba en la
+   zona del medio. Ahora el contenedor deja pasar los toques y solo lo visible adentro (caja de dialogo, menu) los recibe. */
+#ui { pointer-events: none; }
+#ui > * { pointer-events: auto; }
 #caja {
   position: relative; background: #fff; border: 3px solid var(--tinta);
   padding: 1.1em 1.2em 1em; margin-top: 1.4em; min-height: 4.6em; cursor: pointer;
@@ -172,9 +182,41 @@ button.grande.primario::before { background-color: #FBF8F1; border-radius: 50%; 
 }
 
 /* ---------- capas ---------- */
-.capa { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.modal { background: var(--papel); overflow-y: auto; align-items: flex-start; background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex); }
-#titulo { background: var(--papel); flex-direction: column; text-align: center; cursor: pointer; z-index: 15; background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex); }
+.capa {
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  padding: max(16px, var(--seg-arriba)) max(16px, var(--seg-der)) max(16px, var(--seg-abajo)) max(16px, var(--seg-izq));
+}
+/* Pantallas que pueden ser mas altas que el celular: scrolleo de toda la capa. Columna (no fila) para que el pseudo-elemento sticky de abajo
+   (la sombra "sigue mas abajo") quede pegado al borde, y margin:auto en la tarjeta la centra si entra y la alinea arriba si no entra. */
+.modal {
+  background: var(--papel); overflow-y: auto; flex-direction: column; justify-content: flex-start; align-items: flex-start;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom;
+  background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex);
+}
+.modal::after {
+  content: ""; position: sticky; bottom: 0; flex: none; width: 100%; height: 30px; margin-top: -30px; pointer-events: none;
+  background: linear-gradient(rgba(17, 17, 17, 0), rgba(17, 17, 17, .3)); opacity: 0; transition: opacity .15s;
+}
+.modal.mas-abajo::after { opacity: 1; }
+
+/* Lista que scrollea por dentro: se desvanece en el borde por donde sigue (motor.js pone .mas-arriba / .mas-abajo segun scrollTop). */
+.mas-abajo { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); }
+.mas-arriba { -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to top, #000 calc(100% - 22px), transparent); }
+.mas-arriba.mas-abajo {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 22px, #000 calc(100% - 30px), transparent);
+}
+.modal.mas-abajo, .modal.mas-arriba { -webkit-mask-image: none; mask-image: none; } /* la capa tiene su propio fondo: no se enmascara */
+/* Barra de scroll siempre visible y fina (en celular las nativas son superpuestas y desaparecen: parecia que no habia mas). */
+.modal::-webkit-scrollbar, #servilleta-lista::-webkit-scrollbar, #equipo-lista::-webkit-scrollbar, #historial-lista::-webkit-scrollbar, #ui::-webkit-scrollbar { width: 10px; height: 10px; }
+.modal::-webkit-scrollbar-track, #servilleta-lista::-webkit-scrollbar-track, #equipo-lista::-webkit-scrollbar-track, #historial-lista::-webkit-scrollbar-track, #ui::-webkit-scrollbar-track { background: rgba(17, 17, 17, .1); }
+.modal::-webkit-scrollbar-thumb, #servilleta-lista::-webkit-scrollbar-thumb, #equipo-lista::-webkit-scrollbar-thumb, #historial-lista::-webkit-scrollbar-thumb, #ui::-webkit-scrollbar-thumb {
+  background: #111; border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; min-height: 40px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .modal, #servilleta-lista, #equipo-lista, #historial-lista, #ui { scrollbar-width: thin; scrollbar-color: #111 rgba(17, 17, 17, .12); }
+}
+#titulo { background: var(--papel); flex-direction: column; text-align: center; cursor: pointer; z-index: 15; overflow-y: auto; overscroll-behavior: contain; background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex); }
 #titulo-texto { font-size: clamp(26px, 5vw, 56px); font-weight: 700; margin: 0 0 1em; max-width: 20em; line-height: 1.2; }
 .ayuda { font-family: var(--mono); font-size: 16px; margin: 1.2em 0 0; line-height: 1.4; }
 #titulo .ayuda { margin: 0; }
@@ -215,14 +257,14 @@ button.grande.primario:hover, button.grande.primario:focus-visible,
 #inicio .tarjeta { margin: 0 auto; }
 .sonido-fila { margin: 1.1em 0 0; }
 #portada {
-  margin: 0; width: min(100%, 880px, max(240px, calc((100vh - 300px) * 16 / 9))); aspect-ratio: 16 / 9;
+  margin: 0; width: min(100%, 880px, max(240px, calc((var(--vh1) * 100 - 300px) * 16 / 9))); aspect-ratio: 16 / 9;
   border: 3px solid var(--tinta); background: var(--tinta); overflow: hidden;
 }
 #portada img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; user-select: none; }
 /* con portada, la tarjeta de papel (texto y botones) se apoya sobre el borde inferior de la imagen */
 #inicio.con-portada .tarjeta { position: relative; margin-top: -28px; }
 
-#historial-lista { max-height: 60vh; overflow-y: auto; border: 2px solid var(--tinta); padding: 10px 14px; background: var(--papel); }
+#historial-lista { max-height: calc(var(--vh1) * 60); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; border: 2px solid var(--tinta); padding: 10px 14px; background: var(--papel); }
 #historial-lista > div { margin: 0 0 .7em; }
 .h-nombre { border-bottom: 5px solid var(--tinta); }
 .h-narracion { font-style: italic; }
@@ -249,14 +291,11 @@ p code { display: inline; }
 /* ---------- vertical (celular): escenario + dialogo centrados verticalmente ---------- */
 @media (orientation: portrait) {
   :root {
-    --alto-vh: 100vh;
+    --alto-vh: calc(var(--vh1) * 100);
     --alto-stage: calc(100vw * 9 / 16);
-    --alto-ui: min(50vh, calc(100vh - var(--alto-stage) - var(--alto-barra) - 24px));
+    --alto-ui: min(calc(var(--vh1) * 50), calc(var(--vh1) * 100 - var(--alto-stage) - var(--alto-barra) - 24px));
     /* y donde termina la fila de botones (frame centrado: sobran (vh - barra - stage - ui - 8px) / 2 arriba) */
     --y-barra-fin: calc((var(--alto-vh) - var(--alto-barra) - var(--alto-stage) - var(--alto-ui) - 8px) / 2 + var(--alto-barra));
-  }
-  @supports (height: 100dvh) {
-    :root { --alto-vh: 100dvh; --alto-ui: min(50dvh, calc(100dvh - var(--alto-stage) - var(--alto-barra) - 24px)); }
   }
   body { align-items: stretch; }
   #frame {
@@ -292,7 +331,16 @@ p code { display: inline; }
 .servilleta h2 { margin: 0; font-size: 30px; line-height: 1.1; transform: rotate(-.5deg); }
 .serv-cuenta { font-family: var(--mono); font-size: 15px; color: var(--tinta-suave); margin: .3em 0 .4em; }
 .serv-vacia { font-style: italic; color: var(--tinta-suave); margin: 1em 0; }
-#servilleta-lista { display: flex; flex-direction: column; padding: 2px 0 6px; }
+/* La tarjeta nunca es mas alta que la pantalla: titulo y "Cerrar" quedan fijos y solo la lista scrollea por dentro (con 13 roles no entraba en un celular).
+   max-height: 100 % del alto de la capa (que es fixed, con alto definido); si algo fallara, la capa .modal tambien scrollea. */
+.tarjeta.servilleta { display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+.tarjeta.servilleta > h2, .serv-cuenta, .tarjeta.servilleta > .botones { flex: none; }
+.tarjeta.servilleta > .botones { margin-top: .8em; }
+#servilleta-lista {
+  display: flex; flex-direction: column; padding: 2px 8px 22px 0; flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom;
+}
+#servilleta-lista > * { flex: none; }
 .rol-nota { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; padding: 14px 2px 16px; border-bottom: 2px dashed rgba(17, 17, 17, .5); }
 .rol-nota:last-child { border-bottom: 0; }
 .rol-num {
@@ -309,9 +357,12 @@ p code { display: inline; }
   box-shadow: 2px 2px 0 var(--acento, var(--tinta)); transform: rotate(-3deg);
 }
 .rol-mono { font-family: var(--mono); font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: -.02em; }
-.rol-ins img { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rol-ins img { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .rol-ins.con-arte img { display: block; }
 .rol-ins.con-arte .rol-mono { visibility: hidden; }
+/* Con el garabato de Caro (arte/ui/roles/{id}.png, 160 x 160): sin circulo ni sombra, a 56 px (72 px en la carta). Sin el dibujo queda el monograma. */
+.rol-ins.con-arte { background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; transform: none; width: 56px; height: 56px; }
+.nota-rol .rol-ins.con-arte { width: 72px; height: 72px; }
 .rol-que { font-size: 18px; margin: .4em 0 0; overflow-wrap: anywhere; }
 .rol-cine { font-size: 16px; line-height: 1.4; color: var(--tinta-suave); margin: .55em 0 0; padding-left: 10px; border-left: 3px solid var(--acento, var(--tinta)); overflow-wrap: anywhere; }
 .rol-tag {
@@ -334,6 +385,31 @@ p code { display: inline; }
 .nota-rol .etiqueta { font-family: var(--mono); font-size: 14px; text-transform: uppercase; margin: 0 0 .6em; color: var(--tinta-suave); }
 #carta { background: var(--papel); flex-direction: column; text-align: center; cursor: pointer; z-index: 15; background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex); }
 #carta .ayuda { margin-top: 1.4em; }
+/* #titulo y #carta centran su contenido, pero si no entra en una pantalla baja (celular apaisado) lo de arriba quedaba cortado y sin scroll:
+   los margin:auto centran cuando sobra lugar y se anulan cuando no, y entonces la capa scrollea. */
+#carta { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom; }
+#titulo > :first-child, #carta > :first-child { margin-top: auto; }
+#titulo > :last-child, #carta > :last-child { margin-bottom: auto; }
+#carta > .tarjeta { flex: none; }
+
+/* ---- Papel de servilleta (C11). motor.js agrega html.arte-hoja / html.arte-nota solo cuando la imagen cargo y define --img-hoja / --img-nota;
+   sin imagen queda todo lo de arriba (color plano, pliegues y borde punteado dibujados por CSS). Todo el texto sigue siendo HTML. ---- */
+html.arte-hoja .tarjeta.servilleta {
+  --b: clamp(24px, calc(3vw + 14px), 46px); /* grosor del borde en pantalla: los 96 px de borde del PNG (1200 x 1600) a escala */
+  background: none; box-shadow: none; border-radius: 0; filter: drop-shadow(1px 4px 5px rgba(66, 41, 30, .27));
+  border: var(--b) solid transparent;
+  border-image: var(--img-hoja) 96 fill / var(--b) / 0 stretch; /* stretch: con round la mancha de cafe del borde se repetia en pantallas anchas */
+  padding: 2px clamp(6px, 2vw, 22px) 0;
+  --tinta-suave: #2B242C; /* la mancha de cafe baja el contraste del gris de siempre a 4,9:1; con este queda arriba de 7:1 */
+  max-width: min(760px, calc((var(--vh1) * 100 - 32px) * .8)); /* la hoja es 3:4: no se ensancha mas que eso en pantallas bajas... */
+}
+@media (orientation: landscape) and (max-height: 480px) { html.arte-hoja .tarjeta.servilleta { max-width: 760px; --b: 22px; } } /* ...salvo en celular apaisado */
+html.arte-hoja .tarjeta.servilleta::before { display: none; }
+html.arte-nota .nota-rol {
+  background: none; box-shadow: none; filter: drop-shadow(1px 4px 5px rgba(66, 41, 30, .27));
+  border: 12px solid transparent; border-image: var(--img-nota) 12 fill / 12px round; padding: 20px 20px 14px;
+}
+html.arte-nota .nota-rol::before { display: none; }
 .h-rol, .h-juego { font-family: var(--mono); font-size: 15px; }
 
 /* ---------- minijuego ---------- */
@@ -381,12 +457,14 @@ button.chico:hover { background-color: var(--papel); background-image: var(--vel
 #equipo {
   position: absolute; inset: 0; z-index: 3; background: var(--papel);
   background-image: var(--velo-suave), var(--papel-tex); background-size: auto, var(--tex);
-  display: flex; flex-direction: column; gap: 8px; padding: 56px 12px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 56px max(12px, var(--seg-der)) max(12px, var(--seg-abajo)) max(12px, var(--seg-izq));
 }
 #equipo-pregunta { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
 #equipo-lista {
-  flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr; gap: 12px;
-  padding: 6px 8px 10px; align-content: start;
+  flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr; gap: 12px;
+  padding: 6px 8px 30px; align-content: start;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom;
   grid-auto-rows: max-content; /* sin esto las cartas se aplastan a su alto mínimo y el texto se pisa */
 }
 @media (min-width: 700px) and (orientation: landscape) { #equipo-lista { grid-template-columns: 1fr 1fr; } }
@@ -428,6 +506,21 @@ button.chico:hover { background-color: var(--papel); background-image: var(--vel
 #equipo .grande { padding: 8px 18px; min-height: 44px; }
 @media (orientation: portrait) {
   #equipo, #juego { padding-top: calc(var(--y-barra-fin) + 8px); } /* debajo de la fila de botones */
+}
+/* celular apaisado (320 a 400 px de alto): dos columnas y todo mas compacto para que la lista tenga alto util */
+@media (orientation: landscape) and (max-height: 480px) {
+  #equipo { padding-top: 48px; gap: 4px; }
+  #equipo-pregunta { font-size: 15px; line-height: 1.25; }
+  #equipo-lista { grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 6px 26px; }
+  .carta-rol { padding: 8px 44px 8px 12px; font-size: 14px; min-height: 44px; }
+  .carta-rol[aria-pressed="true"] { padding: 5px 41px 5px 9px; }
+  .carta-rol h3 { font-size: 16px; margin-bottom: .15em; }
+  #equipo .grande { min-height: 40px; padding: 4px 14px; }
+  #equipo-pie { gap: 4px 12px; }
+  .tarjeta.servilleta h2 { font-size: 22px; }
+  .serv-cuenta { margin: .1em 0 .2em; }
+  .tarjeta.servilleta > .botones { margin-top: .4em; }
+  .tarjeta.servilleta > .botones .grande { min-height: 40px; padding: 4px 14px; }
 }
 .h-equipo { font-weight: 700; }
 
